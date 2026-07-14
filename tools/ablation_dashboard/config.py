@@ -23,7 +23,7 @@ COLLECTION_SUFFIXES: tuple[str, ...] = (
     "enriched_chunks_forced",
     "enriched_chunks_entities",
 )
-RETRIEVAL_MODES: tuple[str, ...] = ("dense_only", "hybrid", "queries_only")
+RETRIEVAL_MODES: tuple[str, ...] = ("dense_only", "hybrid", "queries_only", "dense_fusion")
 
 SUFFIX_LABELS: dict[str, str] = {
     "fixed_token": "Fixed Token",
@@ -36,6 +36,7 @@ MODE_LABELS: dict[str, str] = {
     "dense_only": "Dense Only",
     "hybrid": "Hybrid",
     "queries_only": "Queries Only",
+    "dense_fusion": "Dense Fusion",
 }
 SUFFIX_COLORS: dict[str, str] = {
     "fixed_token": "#94A3B8",

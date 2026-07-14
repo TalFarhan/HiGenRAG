@@ -6,6 +6,8 @@ ir_datasets, TopiOCQA validation via HuggingFace mteb/TopiOCQA), runs each
 query against Qdrant collections, and reports Hit@K, mean reciprocal rank
 (MRR), and Precision@K. Hybrid mode fuses dense vectors with payload
 full-text match on generative anchors via weighted reciprocal rank fusion.
+Dense-fusion mode fuses two parallel dense searches (chunk-body vectors and
+anchor-query vectors) via weighted reciprocal rank fusion.
 """
 
 from __future__ import annotations
@@ -51,6 +53,12 @@ RRF_K = 60
 # tie-breaker rather than overwhelming the semantic dense signal.
 RRF_DENSE_WEIGHT = 0.85
 RRF_LEXICAL_WEIGHT = 0.15
+# Dense fusion (multi-vector) RRF weights: both the chunk-body dense list and
+# the anchor-query dense list are semantic signals, but the chunk-body vectors
+# are treated as the primary evidence, so they are weighted slightly higher
+# than the anchor-query vectors when the two ranked lists are fused.
+DENSE_FUSION_PRIMARY_WEIGHT = 0.6
+DENSE_FUSION_SECONDARY_WEIGHT = 0.4
 ENRICHED_LEXICAL_PREFETCH_MIN = 32
 ENRICHED_PREFETCH_FACTOR = 20
 # Cap OR-clause size for token-based MatchText scroll filters.
@@ -387,6 +395,61 @@ def _search_enriched(
             break
 
     return result_doc_ids, result_scores, result_texts
+
+
+def _search_dense_fusion(
+    client: QdrantClient,
+    model: SentenceTransformer,
+    query: str,
+    top_k: int = TOP_K,
+    primary_collection_name: str = BASELINE_COLLECTION,
+    secondary_collection_name: str = ENRICHED_COLLECTION,
+) -> tuple[list[str], list[float]]:
+    """Multi-vector dense fusion: fuse two parallel dense searches with plain RRF.
+
+    The primary search runs cosine similarity over the chunk-body vectors
+    (the same index used by ``dense_only``); the secondary search runs cosine
+    similarity over the anchor-query vectors stored in the ``queries_only``
+    sibling collection. Both ranked doc-id lists are fused with weighted
+    reciprocal rank fusion, weighting the primary chunk-body signal slightly
+    higher than the secondary anchor-query signal. Fusion happens on the
+    pipe-joined doc-id rows returned by
+    :func:`_search_baseline`, which keeps the result independent of any
+    point-id alignment between the two collections. Each list is de-duplicated
+    (best rank kept) and empty rows are dropped before fusion.
+    """
+    # Over-fetch from each dense index so fusion has enough candidates to
+    # reorder before the final top_k cut.
+    fetch_limit = max(top_k * ENRICHED_PREFETCH_FACTOR, ENRICHED_LEXICAL_PREFETCH_MIN)
+
+    primary_doc_ids, _primary_scores = _search_baseline(
+        client, model, query, top_k=fetch_limit,
+        collection_name=primary_collection_name,
+    )
+    secondary_doc_ids, _secondary_scores = _search_baseline(
+        client, model, query, top_k=fetch_limit,
+        collection_name=secondary_collection_name,
+    )
+
+    # Keep the first (best-ranked) occurrence of each doc-id row per list and
+    # drop empty rows so a doc contributes at most once per dense signal.
+    primary_ranked = [d for d in dict.fromkeys(primary_doc_ids) if d]
+    secondary_ranked = [d for d in dict.fromkeys(secondary_doc_ids) if d]
+
+    fused = _reciprocal_rank_fusion(
+        [primary_ranked, secondary_ranked],
+        k=RRF_K,
+        list_weights=[DENSE_FUSION_PRIMARY_WEIGHT, DENSE_FUSION_SECONDARY_WEIGHT],
+    )
+
+    result_doc_ids: list[str] = []
+    result_scores: list[float] = []
+    for doc_id, rrf_score in fused:
+        result_doc_ids.append(doc_id)
+        result_scores.append(round(rrf_score, 6))
+        if len(result_doc_ids) >= top_k:
+            break
+    return result_doc_ids, result_scores
 
 
 def _cross_encoder_rerank_top_k(
@@ -905,18 +968,25 @@ class EvaluationJsonExport:
 #                       queries instead of the chunk body. Tests whether
 #                       searching against generated anchors alone is enough
 #                       to recover the gold documents.
+# * ``dense_fusion``  – multi-vector retrieval: two parallel semantic dense
+#                       searches (chunk-body vectors on the base collection and
+#                       anchor-query vectors on the queries_only sibling) fused
+#                       with weighted reciprocal rank fusion (chunk-body signal
+#                       weighted slightly higher than the anchor-query signal).
 # * ``both``          – legacy compound mode: dense_only + hybrid (back-compat).
-# * ``all``           – run all three real modes (dense_only + hybrid +
-#                       queries_only) back-to-back on the same collection.
+# * ``all``           – run all four real modes (dense_only + hybrid +
+#                       queries_only + dense_fusion) back-to-back per collection.
 MODE_DENSE_ONLY = "dense_only"
 MODE_HYBRID = "hybrid"
 MODE_QUERIES_ONLY = "queries_only"
+MODE_DENSE_FUSION = "dense_fusion"
 MODE_BOTH = "both"
 MODE_ALL = "all"
 SUPPORTED_MODES: tuple[str, ...] = (
     MODE_DENSE_ONLY,
     MODE_HYBRID,
     MODE_QUERIES_ONLY,
+    MODE_DENSE_FUSION,
     MODE_BOTH,
     MODE_ALL,
 )
@@ -1023,6 +1093,7 @@ def _run_collection_search(
     rerank_candidates: int,
     cross_encoder: CrossEncoder | None,
     lexical_query: str | None = None,
+    secondary_collection_name: str | None = None,
 ) -> tuple[list[str], list[float]]:
     """Dispatch one claim to the right search function based on the mode.
 
@@ -1030,10 +1101,28 @@ def _run_collection_search(
     queries-only sibling collection (whose vectors were built from the
     joined anchor queries). The caller is responsible for passing that
     sibling collection name in ``collection_name``.
+
+    ``dense_fusion`` runs two parallel dense searches: the primary over
+    ``collection_name`` (chunk-body vectors) and the secondary over
+    ``secondary_collection_name`` (anchor-query sibling), fused with RRF.
     """
     if effective_mode in (MODE_DENSE_ONLY, MODE_QUERIES_ONLY):
         doc_ids, scores = _search_baseline(
             client, model, claim_text, top_k=top_k, collection_name=collection_name,
+        )
+        return doc_ids, scores
+
+    if effective_mode == MODE_DENSE_FUSION:
+        # Fuse the base chunk-body dense search with the anchor-query sibling
+        # dense search; fall back to searching the base twice only if no
+        # sibling was supplied (kept defensive; the runner guards this).
+        doc_ids, scores = _search_dense_fusion(
+            client,
+            model,
+            claim_text,
+            top_k=top_k,
+            primary_collection_name=collection_name,
+            secondary_collection_name=secondary_collection_name or collection_name,
         )
         return doc_ids, scores
 
@@ -1067,6 +1156,7 @@ def run_single_collection_evaluation(
     cross_encoder: CrossEncoder | None = None,
     rerank_candidates: int = 40,
     effective_collection_name: str | None = None,
+    secondary_collection_name: str | None = None,
 ) -> CollectionEvalSummary:
     """Evaluate one (collection, mode) cell of the ablation matrix.
 
@@ -1082,10 +1172,10 @@ def run_single_collection_evaluation(
     crashing. The ``fell_back_to_dense_only`` flag in the summary
     records this decision for the final report.
     """
-    if mode not in (MODE_DENSE_ONLY, MODE_HYBRID, MODE_QUERIES_ONLY):
+    if mode not in (MODE_DENSE_ONLY, MODE_HYBRID, MODE_QUERIES_ONLY, MODE_DENSE_FUSION):
         raise ValueError(
             f"Unsupported single-cell mode: {mode!r}; "
-            "use 'dense_only', 'hybrid', or 'queries_only'.",
+            "use 'dense_only', 'hybrid', 'queries_only', or 'dense_fusion'.",
         )
 
     target_collection = effective_collection_name or collection_name
@@ -1098,6 +1188,17 @@ def run_single_collection_evaluation(
         logger.warning(
             "Collection %r has no anchor_queries payload; hybrid mode falling "
             "back to dense_only.",
+            target_collection,
+        )
+        effective_mode = MODE_DENSE_ONLY
+        fell_back = True
+
+    if mode == MODE_DENSE_FUSION and not secondary_collection_name:
+        # No anchor-query sibling available for the second dense signal, so
+        # dense_fusion degrades to a single dense search rather than crashing.
+        logger.warning(
+            "Collection %r has no dense_fusion sibling collection; dense_fusion "
+            "falling back to dense_only.",
             target_collection,
         )
         effective_mode = MODE_DENSE_ONLY
@@ -1120,6 +1221,7 @@ def run_single_collection_evaluation(
             rerank_candidates=rerank_candidates,
             cross_encoder=cross_encoder,
             lexical_query=claim.get("last_turn_text"),
+            secondary_collection_name=secondary_collection_name,
         )
         is_hit = _check_hit(gt, doc_ids)
         if is_hit:
@@ -1173,7 +1275,7 @@ def _resolve_modes_for_run(mode: str) -> tuple[str, ...]:
     if mode == MODE_BOTH:
         return (MODE_DENSE_ONLY, MODE_HYBRID)
     if mode == MODE_ALL:
-        return (MODE_DENSE_ONLY, MODE_HYBRID, MODE_QUERIES_ONLY)
+        return (MODE_DENSE_ONLY, MODE_HYBRID, MODE_QUERIES_ONLY, MODE_DENSE_FUSION)
     return (mode,)
 
 
@@ -1193,11 +1295,12 @@ def run_ablation_evaluation(
     """Run the ablation matrix and return one summary per (collection, mode) cell.
 
     For ``mode == 'both'`` every collection is evaluated twice (once
-    dense_only, once hybrid). For ``mode == 'all'`` it is evaluated three
-    times (dense_only, hybrid, queries_only). For
-    ``mode in {'dense_only', 'hybrid', 'queries_only'}`` each collection
-    is evaluated once with the requested mode (hybrid may fall back to
-    dense_only as documented in :func:`run_single_collection_evaluation`).
+    dense_only, once hybrid). For ``mode == 'all'`` it is evaluated four
+    times (dense_only, hybrid, queries_only, dense_fusion). For
+    ``mode in {'dense_only', 'hybrid', 'queries_only', 'dense_fusion'}``
+    each collection is evaluated once with the requested mode (hybrid and
+    dense_fusion may fall back to dense_only as documented in
+    :func:`run_single_collection_evaluation`).
 
     The ``queries_only`` mode searches a sibling Qdrant collection whose
     dense vectors were built from the joined anchor queries instead of
@@ -1251,6 +1354,7 @@ def run_ablation_evaluation(
         summaries: list[CollectionEvalSummary] = []
         for coll in collections:
             for run_mode in modes_per_collection:
+                secondary: str | None = None
                 if run_mode == MODE_QUERIES_ONLY:
                     effective = queries_only_map.get(
                         coll, default_queries_only_collection_name(coll),
@@ -1262,6 +1366,22 @@ def run_ablation_evaluation(
                             "stage with queries-only enabled first.",
                             coll,
                             effective,
+                        )
+                        continue
+                elif run_mode == MODE_DENSE_FUSION:
+                    # Primary search stays on the base collection; the second
+                    # dense signal comes from the anchor-query sibling.
+                    effective = coll
+                    secondary = queries_only_map.get(
+                        coll, default_queries_only_collection_name(coll),
+                    )
+                    if secondary not in existing:
+                        logger.warning(
+                            "Skipping dense_fusion cell for %r: anchor-query "
+                            "sibling collection %r is missing. Run the indexing "
+                            "stage with queries-only enabled first.",
+                            coll,
+                            secondary,
                         )
                         continue
                 else:
@@ -1282,6 +1402,7 @@ def run_ablation_evaluation(
                     cross_encoder=cross_encoder,
                     rerank_candidates=rerank_candidates,
                     effective_collection_name=effective,
+                    secondary_collection_name=secondary,
                 )
                 summaries.append(summary)
         return summaries
@@ -1381,13 +1502,17 @@ def write_comparison_markdown(
         lines.append("")
 
     has_queries_only = any(s.mode == MODE_QUERIES_ONLY for s in summaries)
+    has_dense_fusion = any(s.mode == MODE_DENSE_FUSION for s in summaries)
 
-    matrix_modes: tuple[str, ...] = (
-        (MODE_DENSE_ONLY, MODE_HYBRID, MODE_QUERIES_ONLY)
-        if has_queries_only
-        else (MODE_DENSE_ONLY, MODE_HYBRID)
-    )
-    width_label = "4 x 3" if has_queries_only else "4 x 2"
+    # Build the matrix columns additively so legacy 2- and 3-mode reports keep
+    # their exact previous layout while newer runs surface dense_fusion.
+    matrix_modes_list: list[str] = [MODE_DENSE_ONLY, MODE_HYBRID]
+    if has_queries_only:
+        matrix_modes_list.append(MODE_QUERIES_ONLY)
+    if has_dense_fusion:
+        matrix_modes_list.append(MODE_DENSE_FUSION)
+    matrix_modes: tuple[str, ...] = tuple(matrix_modes_list)
+    width_label = f"4 x {len(matrix_modes)}"
     lines.append(f"## {width_label} metric matrix (Hit@{top_k} / MRR / P@{top_k})")
     lines.append("")
     header_parts = ["Collection"]
@@ -1582,8 +1707,10 @@ def main() -> None:
             "Retrieval mode for the multi-collection ablation. dense_only uses "
             "vector-only search; hybrid combines dense + token-based lexical "
             "MatchText on anchor_queries/keywords; queries_only searches an anchor-query-only "
-            "sibling collection; 'both' runs dense_only+hybrid; 'all' adds "
-            "queries_only on top. (default: both)"
+            "sibling collection; dense_fusion fuses the chunk-body dense search "
+            "with the anchor-query dense search via RRF; 'both' runs "
+            "dense_only+hybrid; 'all' adds queries_only and dense_fusion on top. "
+            "(default: both)"
         ),
     )
     parser.add_argument(

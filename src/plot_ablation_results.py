@@ -37,7 +37,7 @@ COLLECTION_SUFFIXES: tuple[str, ...] = (
     "enriched_chunks",
     "enriched_chunks_forced",
 )
-RETRIEVAL_MODES: tuple[str, ...] = ("dense_only", "hybrid", "queries_only")
+RETRIEVAL_MODES: tuple[str, ...] = ("dense_only", "hybrid", "queries_only", "dense_fusion")
 
 # Short, axis-friendly labels keyed by collection suffix.
 # The two enriched variants share the "Enriched" stem so the grouped legend
@@ -52,6 +52,7 @@ MODE_LABELS: dict[str, str] = {
     "dense_only": "Dense Only",
     "hybrid": "Hybrid",
     "queries_only": "Queries Only",
+    "dense_fusion": "Dense Fusion",
 }
 
 # Highlight the two enriched (Semantic GMM) variants in teal tones; keep
@@ -126,7 +127,11 @@ def load_ablation_metrics(
         )
 
     df = pd.DataFrame(rows)
-    expected = len(collections) * len(RETRIEVAL_MODES)
+    # Validate completeness against the modes actually present in the report
+    # rather than the full known mode set, so older reports that predate a
+    # newly added mode (e.g. dense_fusion) still plot without error.
+    present_modes = list(df["mode"].unique())
+    expected = len(collections) * len(present_modes)
     if len(df) < expected:
         missing = expected - len(df)
         raise ValueError(

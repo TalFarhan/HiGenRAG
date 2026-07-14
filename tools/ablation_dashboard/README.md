@@ -21,8 +21,8 @@ streamlit run tools/ablation_dashboard/app.py
 ## Features
 
 - **Comparative overview** — grouped bar charts comparing all approaches across FiQA, HotpotQA, SciFact, and TopiOCQA
-- **Sidebar filters** — metrics, retrieval modes (`dense_only`, `hybrid`, `queries_only`), and approaches
-- **Dataset drill-down** — single-dataset 4×3 matrix charts (mode × approach)
+- **Sidebar filters** — metrics, retrieval modes (`dense_only`, `hybrid`, `queries_only`, `dense_fusion`), and approaches
+- **Dataset drill-down** — single-dataset matrix charts (mode × approach), covering up to four retrieval modes
 - **Summary table** — sortable table reflecting the same filter slice as the charts
 
 ## Modules

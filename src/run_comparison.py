@@ -10,8 +10,9 @@ produces:
    running :func:`enrichment_layer.enrich_chunk_set` (selective vs forced anchor
    association for the two semantic GMM variants).
 3. One Qdrant collection per method with the enriched payload (plus queries_only siblings).
-4. The evaluation matrix (dense_only / hybrid / queries_only) saved as
-   ``output/<dataset>/comparison_report.{json,md}``.
+4. The evaluation matrix (dense_only / hybrid / queries_only / dense_fusion) saved as
+   ``output/<dataset>/comparison_report.{json,md}``. ``dense_fusion`` fuses the
+   chunk-body dense search with the anchor-query dense search via RRF.
 
 Each stage can be skipped with the corresponding ``--skip-*`` flag so a
 re-run can pick up where the previous one left off. Skipping a stage
@@ -698,9 +699,10 @@ def main() -> None:
         default=MODE_ALL,
         help=(
             f"Evaluation mode (default: {MODE_ALL}). 'all' runs dense_only, "
-            "hybrid, and queries_only back-to-back; 'both' runs only "
-            "dense_only and hybrid (legacy); the individual modes run a "
-            "single cell per method."
+            "hybrid, queries_only, and dense_fusion back-to-back; 'both' runs "
+            "only dense_only and hybrid (legacy); dense_fusion fuses the "
+            "chunk-body and anchor-query dense searches via RRF; the individual "
+            "modes run a single cell per method."
         ),
     )
     parser.add_argument(

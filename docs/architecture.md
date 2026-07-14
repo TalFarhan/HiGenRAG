@@ -15,7 +15,7 @@
 | 3. אינדוקס | `indexer.index_chunks_to_qdrant` | אוספי Qdrant לכל שיטה (+ `_queries_only`) |
 | 4. הערכה | `evaluation_framework.run_ablation_evaluation` | `comparison_report.{json,md}` |
 
-מטריצת ההערכה היא **3 שיטות chunking × 3 מצבי אחזור**: `dense_only`, `hybrid` (RRF על גוף הצ'אנק + `anchor_queries`/`keywords`), ו־`queries_only` (אוסף אחים המבוסס על הטמעות שאילתות עוגן בלבד).
+מטריצת ההערכה כוללת עד **4 מצבי אחזור**: `dense_only`, `hybrid` (RRF על גוף הצ'אנק + `anchor_queries`/`keywords`), `queries_only` (אוסף אחים המבוסס על הטמעות שאילתות עוגן בלבד), ו־`dense_fusion` (איחוד RRF של שני חיפושים צפופים במקביל — וקטורי גוף הצ'אנק ווקטורי שאילתות העוגן, כאשר אות גוף הצ'אנק מקבל משקל מעט גבוה יותר).
 
 כל שלב ניתן לדילוג עם `--skip-chunking`, `--skip-enrichment`, `--skip-indexing`, `--skip-evaluation` כאשר הארטיפקטים כבר קיימים בדיסק.
 
@@ -149,5 +149,5 @@ run_comparison.py
 - **Embedding:** plain sentence text (title inlined); **no** `[Doc: id]` prefix; `all-mpnet-base-v2` (768-d).
 - **GMM:** PCA to **15** components (`GMM_PCA_N_COMPONENTS`), then single global `diag` GMM; **K** from **BIC** in `[MIN_GLOBAL_K, min(MAX_GLOBAL_TOPICS, n)]`.
 - **Enrichment (`enrichment_layer`):** same PCA→BIC→GMM on chunk sentences → core sentences → Groq anchors (`qwen/qwen3-32b`) → topic-id baseline + flexible top‑K → **`anchor_queries`** → guided BERTopic keywords (`enrich_chunks_with_bertopic`; not `granular_topic_modeler`).
-- **Index / eval:** Qdrant per method; modes `dense_only` / `hybrid` / `queries_only`; `comparison_report` + optional plots.
+- **Index / eval:** Qdrant per method; modes `dense_only` / `hybrid` / `queries_only` / `dense_fusion` (dual dense search over chunk-body + anchor-query indexes fused with weighted RRF); `comparison_report` + optional plots.
 - **Legacy:** `granular_topic_modeler.py`; standalone `generative_threading` pipeline; `synthetic_queries` still readable in `indexer.py`.

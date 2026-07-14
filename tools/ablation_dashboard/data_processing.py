@@ -301,7 +301,7 @@ def _parse_metric_value(value: str) -> float | None:
 
 
 def load_markdown_report(md_path: Path, dataset: str) -> ReportLoadResult:
-    """Parse the 4x3 metric matrix table from comparison_report.md."""
+    """Parse the metric matrix table from comparison_report.md (2-4 modes)."""
     if not md_path.is_file():
         return ReportLoadResult(
             status=ReportLoadStatus.MISSING,
@@ -339,7 +339,7 @@ def load_markdown_report(md_path: Path, dataset: str) -> ReportLoadResult:
 
 
 def _parse_markdown_matrix(content: str, dataset: str) -> list[MetricRow]:
-    """Extract metric rows from the markdown 4x3 matrix table."""
+    """Extract metric rows from the markdown metric matrix table (2-4 modes)."""
     lines = content.splitlines()
     header_idx: int | None = None
     for idx, line in enumerate(lines):
@@ -369,19 +369,42 @@ def _parse_markdown_matrix(content: str, dataset: str) -> list[MetricRow]:
     if len(table_lines) < 3:
         return []
 
+    # Derive the ordered list of modes from the header row so the parser adapts
+    # to reports with 2, 3, or 4 retrieval modes. Each mode contributes a triple
+    # of columns named "<mode> Hit@K", "<mode> MRR", "<mode> P@K"; the trailing
+    # "hybrid fallback?" column is not a mode and is ignored.
+    header_cells = [part.strip() for part in table_lines[0].strip("|").split("|")]
+    mode_order: list[str] = []
+    for cell in header_cells[1:]:
+        if cell.lower().startswith("hybrid fallback"):
+            break
+        if "Hit@" in cell:
+            mode_name = cell.split("Hit@")[0].strip()
+            if mode_name:
+                mode_order.append(mode_name)
+
+    if not mode_order:
+        return []
+
+    # Minimum columns: collection + 3 metric columns per detected mode.
+    min_cells = 1 + 3 * len(mode_order)
+
     rows: list[MetricRow] = []
     for line in table_lines[2:]:  # skip header and separator
         cells = [part.strip() for part in line.strip("|").split("|")]
-        if len(cells) < 10:
+        if len(cells) < min_cells:
             continue
         collection = cells[0].strip("`").strip()
         if not collection:
             continue
 
         mode_metrics = {
-            "dense_only": (cells[1], cells[2], cells[3]),
-            "hybrid": (cells[4], cells[5], cells[6]),
-            "queries_only": (cells[7], cells[8], cells[9]),
+            mode: (
+                cells[1 + 3 * i],
+                cells[2 + 3 * i],
+                cells[3 + 3 * i],
+            )
+            for i, mode in enumerate(mode_order)
         }
         for mode, (hit_raw, mrr_raw, prec_raw) in mode_metrics.items():
             rows.append(

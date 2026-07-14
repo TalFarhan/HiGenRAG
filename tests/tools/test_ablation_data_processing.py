@@ -25,7 +25,11 @@ from tools.ablation_dashboard.data_processing import (  # noqa: E402
     load_markdown_report,
     resolve_output_dir,
 )
-from tools.ablation_dashboard.config import METRIC_COLUMNS, RETRIEVAL_MODES  # noqa: E402
+from tools.ablation_dashboard.config import (  # noqa: E402
+    METRIC_COLUMNS,
+    MODE_LABELS,
+    RETRIEVAL_MODES,
+)
 
 FIXTURE_ROOT = Path(__file__).resolve().parent / "fixtures" / "ablation_dashboard"
 REAL_OUTPUT = REPO_ROOT / "output_100"
@@ -157,6 +161,40 @@ def test_load_markdown_report_parses_matrix(tmp_path: Path) -> None:
   assert dense[0].mrr == pytest.approx(0.8, rel=1e-3)
 
 
+# --- retrieval mode configuration (dense_fusion) ---
+
+
+def test_retrieval_modes_include_dense_fusion() -> None:
+  """The dashboard exposes all four retrieval modes, including dense_fusion."""
+  assert RETRIEVAL_MODES == ("dense_only", "hybrid", "queries_only", "dense_fusion")
+  assert MODE_LABELS["dense_fusion"] == "Dense Fusion"
+
+
+# 4-mode markdown matrix (adds the dense_fusion triple before the fallback col).
+FIQA_MD_SNIPPET_4MODE = """\
+## 4 x 4 metric matrix (Hit@3 / MRR / P@3)
+
+| Collection | dense_only Hit@3 | dense_only MRR | dense_only P@3 | hybrid Hit@3 | hybrid MRR | hybrid P@3 | queries_only Hit@3 | queries_only MRR | queries_only P@3 | dense_fusion Hit@3 | dense_fusion MRR | dense_fusion P@3 | hybrid fallback? |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `fiqa_fixed_token` | 84.2% | 0.800 | 30.5% | 69.5% | 0.596 | 24.6% | 11.6% | 0.074 | 3.9% | 85.0% | 0.760 | 33.0% | no |
+"""
+
+
+def test_load_markdown_report_parses_dense_fusion_column(tmp_path: Path) -> None:
+  """The markdown parser handles the 4-mode matrix and surfaces dense_fusion."""
+  md_path = tmp_path / "comparison_report.md"
+  md_path.write_text(FIQA_MD_SNIPPET_4MODE, encoding="utf-8")
+  result = load_markdown_report(md_path, "fiqa")
+  assert result.is_ok
+  assert len(result.rows) == 4  # 1 collection x 4 modes
+  modes = {r.mode for r in result.rows}
+  assert modes == {"dense_only", "hybrid", "queries_only", "dense_fusion"}
+  fusion = [r for r in result.rows if r.mode == "dense_fusion"]
+  assert len(fusion) == 1
+  assert fusion[0].hit_at_3 == pytest.approx(0.85, rel=1e-3)
+  assert fusion[0].mrr == pytest.approx(0.76, rel=1e-3)
+
+
 # --- load_dataset_metrics JSON prefer / MD fallback ---
 
 
@@ -265,8 +303,13 @@ def test_load_real_output_100_all_datasets() -> None:
   result = load_all_datasets(REAL_OUTPUT, entities_base_dir=NO_ENTITIES_DIR)
   assert len(result.datasets) == 4
   assert set(result.datasets) == {"fiqa", "hotpotqa", "scifact", "topiocqa"}
-  # 4 approaches x 3 modes x 4 datasets = 48 rows
-  assert len(result.metrics_df) == 48
+  # Full matrix: datasets x approaches x modes actually present in the reports.
+  # Derived from the data so the check stays valid whether the reports carry
+  # 3 modes (legacy) or 4 modes (with dense_fusion).
+  n_datasets = result.metrics_df["dataset"].nunique()
+  n_approaches = result.metrics_df["approach"].nunique()
+  n_modes = result.metrics_df["mode"].nunique()
+  assert len(result.metrics_df) == n_datasets * n_approaches * n_modes
   assert result.metrics_df["hit_at_3"].notna().all()
   assert result.metrics_df["mrr"].notna().all()
   assert result.metrics_df["precision_at_3"].notna().all()
@@ -308,6 +351,9 @@ def test_entities_method_merged_by_default() -> None:
   entities_rows = result.metrics_df[
       result.metrics_df["approach"] == "enriched_chunks_entities"
   ]
-  # 3 modes per dataset that has an entities report.
-  assert len(entities_rows) % 3 == 0
+  # One row per retrieval mode for each dataset that has an entities report,
+  # so the total is divisible by the number of modes present (3 legacy, 4 with
+  # dense_fusion).
+  n_modes = result.metrics_df["mode"].nunique()
+  assert len(entities_rows) % n_modes == 0
   assert entities_rows["hit_at_3"].notna().all()
