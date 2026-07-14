@@ -1,0 +1,313 @@
+"""Unit tests for the ablation dashboard data-processing module."""
+
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+from tools.ablation_dashboard.data_processing import (  # noqa: E402
+    FilterState,
+    ReportLoadStatus,
+    apply_filters,
+    build_metrics_dataframe,
+    discover_dataset_reports,
+    load_all_datasets,
+    load_dataset_metrics,
+    load_json_report,
+    load_markdown_report,
+    resolve_output_dir,
+)
+from tools.ablation_dashboard.config import METRIC_COLUMNS, RETRIEVAL_MODES  # noqa: E402
+
+FIXTURE_ROOT = Path(__file__).resolve().parent / "fixtures" / "ablation_dashboard"
+REAL_OUTPUT = REPO_ROOT / "output_100"
+
+
+def _write_json(path: Path, cells: list[dict]) -> None:
+    """Write a minimal comparison_report.json for testing."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    payload = {"metadata": {"dataset": "fiqa"}, "cells": cells}
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+
+def _sample_cell(collection: str, mode: str) -> dict:
+    """Build one synthetic cell dict."""
+    return {
+        "collection": collection,
+        "mode": mode,
+        "summary_metrics": {
+            "total_claims": 10,
+            "hits": 8,
+            "hit_at_k": 0.8,
+            "mrr": 0.75,
+            "precision_at_k": 0.5,
+        },
+    }
+
+
+# --- discover_dataset_reports ---
+
+
+def test_discover_dataset_reports_finds_fixture(tmp_path: Path) -> None:
+  fixture = FIXTURE_ROOT
+  entries = discover_dataset_reports(fixture)
+  assert len(entries) == 1
+  assert entries[0].name == "fiqa"
+  assert entries[0].json_path is not None
+
+
+def test_discover_dataset_reports_missing_base_dir(tmp_path: Path) -> None:
+  missing = tmp_path / "does_not_exist"
+  assert discover_dataset_reports(missing) == []
+
+
+def test_discover_dataset_reports_partial_availability(tmp_path: Path) -> None:
+  # Dataset folder exists but has no report files — still discovered with None paths.
+  dataset_dir = tmp_path / "fiqa_output_100" / "fiqa"
+  dataset_dir.mkdir(parents=True)
+  entries = discover_dataset_reports(tmp_path)
+  assert len(entries) == 1
+  assert entries[0].json_path is None
+  assert entries[0].md_path is None
+
+
+# --- load_json_report ---
+
+
+def test_load_json_report_valid_cells() -> None:
+  json_path = FIXTURE_ROOT / "fiqa_output_100" / "fiqa" / "comparison_report.json"
+  result = load_json_report(json_path, "fiqa")
+  assert result.status is ReportLoadStatus.OK
+  assert len(result.rows) == 12
+  assert result.rows[0].hit_at_3 is not None
+  assert result.rows[0].approach in {
+      "fixed_token",
+      "llm_chunks",
+      "enriched_chunks",
+      "enriched_chunks_forced",
+  }
+
+
+def test_load_json_report_malformed(tmp_path: Path) -> None:
+  bad = tmp_path / "bad.json"
+  bad.write_text("{not valid json", encoding="utf-8")
+  result = load_json_report(bad, "fiqa")
+  assert result.status is ReportLoadStatus.MALFORMED
+  assert not result.is_ok
+
+
+def test_load_json_report_missing(tmp_path: Path) -> None:
+  result = load_json_report(tmp_path / "missing.json", "fiqa")
+  assert result.status is ReportLoadStatus.MISSING
+
+
+# --- build_metrics_dataframe ---
+
+
+def test_build_metrics_dataframe_shape_and_labels() -> None:
+  json_path = FIXTURE_ROOT / "fiqa_output_100" / "fiqa" / "comparison_report.json"
+  load_result = load_json_report(json_path, "fiqa")
+  df, warnings = build_metrics_dataframe([load_result])
+  assert warnings == []
+  assert len(df) == 12
+  assert set(df.columns) >= {
+      "dataset",
+      "approach",
+      "approach_label",
+      "mode",
+      "mode_label",
+      "hit_at_3",
+      "mrr",
+      "precision_at_3",
+  }
+  assert df["approach_label"].iloc[0] == "Fixed Token"
+  assert df["mode_label"].iloc[0] == "Dense Only"
+
+
+# --- load_markdown_report ---
+
+
+FIQA_MD_SNIPPET = """\
+## 4 x 3 metric matrix (Hit@3 / MRR / P@3)
+
+| Collection | dense_only Hit@3 | dense_only MRR | dense_only P@3 | hybrid Hit@3 | hybrid MRR | hybrid P@3 | queries_only Hit@3 | queries_only MRR | queries_only P@3 | hybrid fallback? |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `fiqa_fixed_token` | 84.2% | 0.800 | 30.5% | 69.5% | 0.596 | 24.6% | 11.6% | 0.074 | 3.9% | no |
+| `fiqa_llm_chunks` | 81.1% | 0.742 | 51.6% | 77.9% | 0.661 | 45.6% | 11.6% | 0.086 | 5.3% | no |
+"""
+
+
+def test_load_markdown_report_parses_matrix(tmp_path: Path) -> None:
+  md_path = tmp_path / "comparison_report.md"
+  md_path.write_text(FIQA_MD_SNIPPET, encoding="utf-8")
+  result = load_markdown_report(md_path, "fiqa")
+  assert result.is_ok
+  assert len(result.rows) == 6  # 2 collections x 3 modes
+  dense = [r for r in result.rows if r.mode == "dense_only" and r.approach == "fixed_token"]
+  assert len(dense) == 1
+  assert dense[0].hit_at_3 == pytest.approx(0.842, rel=1e-3)
+  assert dense[0].mrr == pytest.approx(0.8, rel=1e-3)
+
+
+# --- load_dataset_metrics JSON prefer / MD fallback ---
+
+
+def test_load_dataset_metrics_prefers_json(tmp_path: Path) -> None:
+  dataset_dir = tmp_path / "fiqa_output_100" / "fiqa"
+  json_path = dataset_dir / "comparison_report.json"
+  md_path = dataset_dir / "comparison_report.md"
+  _write_json(json_path, [_sample_cell("fiqa_fixed_token", "dense_only")])
+  md_path.write_text(FIQA_MD_SNIPPET, encoding="utf-8")
+
+  from tools.ablation_dashboard.data_processing import DatasetReportPaths
+
+  entry = DatasetReportPaths("fiqa", dataset_dir, json_path, md_path)
+  result = load_dataset_metrics(entry)
+  assert result.source == "json"
+  assert result.is_ok
+
+
+def test_load_dataset_metrics_md_fallback_when_json_missing(tmp_path: Path) -> None:
+  dataset_dir = tmp_path / "fiqa_output_100" / "fiqa"
+  dataset_dir.mkdir(parents=True)
+  md_path = dataset_dir / "comparison_report.md"
+  md_path.write_text(FIQA_MD_SNIPPET, encoding="utf-8")
+
+  from tools.ablation_dashboard.data_processing import DatasetReportPaths
+
+  entry = DatasetReportPaths("fiqa", dataset_dir, None, md_path)
+  result = load_dataset_metrics(entry)
+  assert result.source == "markdown"
+  assert result.is_ok
+
+
+def test_load_dataset_metrics_md_fallback_when_json_malformed(tmp_path: Path) -> None:
+  dataset_dir = tmp_path / "fiqa_output_100" / "fiqa"
+  dataset_dir.mkdir(parents=True)
+  json_path = dataset_dir / "comparison_report.json"
+  json_path.write_text("not json", encoding="utf-8")
+  md_path = dataset_dir / "comparison_report.md"
+  md_path.write_text(FIQA_MD_SNIPPET, encoding="utf-8")
+
+  from tools.ablation_dashboard.data_processing import DatasetReportPaths
+
+  entry = DatasetReportPaths("fiqa", dataset_dir, json_path, md_path)
+  result = load_dataset_metrics(entry)
+  assert result.source == "markdown"
+  assert result.is_ok
+
+
+# --- apply_filters ---
+
+
+def _sample_df() -> pd.DataFrame:
+  load_result = load_json_report(
+      FIXTURE_ROOT / "fiqa_output_100" / "fiqa" / "comparison_report.json",
+      "fiqa",
+  )
+  df, _ = build_metrics_dataframe([load_result])
+  return df
+
+
+def test_apply_filters_queries_only() -> None:
+  df = _sample_df()
+  filters = FilterState(
+      metrics=list(METRIC_COLUMNS),
+      modes=["queries_only"],
+  )
+  filtered = apply_filters(df, filters)
+  assert set(filtered["mode"].unique()) == {"queries_only"}
+  assert len(filtered) == 4
+
+
+def test_apply_filters_empty_result() -> None:
+  df = _sample_df()
+  filters = FilterState(
+      metrics=list(METRIC_COLUMNS),
+      modes=["nonexistent_mode"],
+  )
+  filtered = apply_filters(df, filters)
+  assert filtered.empty
+
+
+def test_apply_filters_queries_only_preserves_unit_metric_values() -> None:
+  """Filtered rows must keep per-cell scores in [0, 1], not aggregated sums."""
+  df = _sample_df()
+  filters = FilterState(
+      metrics=list(METRIC_COLUMNS),
+      modes=["queries_only"],
+  )
+  filtered = apply_filters(df, filters)
+  assert filtered["hit_at_3"].max() <= 1.0
+  assert filtered["mrr"].max() <= 1.0
+  assert filtered["precision_at_3"].max() <= 1.0
+
+
+# --- Real output_100 integration ---
+
+
+# A path guaranteed not to exist, used to isolate output_100 loading from the
+# separate entities reports under output/.
+NO_ENTITIES_DIR = REPO_ROOT / "__no_entities_reports__"
+
+
+@pytest.mark.skipif(not REAL_OUTPUT.is_dir(), reason="output_100 not present")
+def test_load_real_output_100_all_datasets() -> None:
+  """Verify safe parsing of real comparison_report.json files in output_100."""
+  result = load_all_datasets(REAL_OUTPUT, entities_base_dir=NO_ENTITIES_DIR)
+  assert len(result.datasets) == 4
+  assert set(result.datasets) == {"fiqa", "hotpotqa", "scifact", "topiocqa"}
+  # 4 approaches x 3 modes x 4 datasets = 48 rows
+  assert len(result.metrics_df) == 48
+  assert result.metrics_df["hit_at_3"].notna().all()
+  assert result.metrics_df["mrr"].notna().all()
+  assert result.metrics_df["precision_at_3"].notna().all()
+  assert (result.metrics_df["source"] == "json").all()
+
+
+@pytest.mark.skipif(not REAL_OUTPUT.is_dir(), reason="output_100 not present")
+def test_real_fiqa_json_hit_values_match_report_order_of_magnitude() -> None:
+  """Spot-check one real cell against known report values."""
+  result = load_all_datasets(REAL_OUTPUT, entities_base_dir=NO_ENTITIES_DIR)
+  fiqa_fixed_dense = result.metrics_df[
+      (result.metrics_df["dataset"] == "fiqa")
+      & (result.metrics_df["approach"] == "fixed_token")
+      & (result.metrics_df["mode"] == "dense_only")
+  ]
+  assert len(fiqa_fixed_dense) == 1
+  row = fiqa_fixed_dense.iloc[0]
+  assert row["hit_at_3"] == pytest.approx(0.842, rel=0.01)
+  assert row["mrr"] == pytest.approx(0.8, rel=0.01)
+
+
+def test_resolve_output_dir_relative_to_repo() -> None:
+  path = resolve_output_dir("output_100")
+  assert path == REPO_ROOT / "output_100"
+
+
+ENTITIES_OUTPUT = REPO_ROOT / "output"
+
+
+@pytest.mark.skipif(
+    not (REAL_OUTPUT.is_dir() and ENTITIES_OUTPUT.is_dir()),
+    reason="output_100 or output not present",
+)
+def test_entities_method_merged_by_default() -> None:
+  """The entities reports under output/ are loaded alongside the 4-method matrix."""
+  result = load_all_datasets(REAL_OUTPUT, entities_base_dir=ENTITIES_OUTPUT)
+  approaches = set(result.metrics_df["approach"].unique())
+  assert "enriched_chunks_entities" in approaches
+  entities_rows = result.metrics_df[
+      result.metrics_df["approach"] == "enriched_chunks_entities"
+  ]
+  # 3 modes per dataset that has an entities report.
+  assert len(entities_rows) % 3 == 0
+  assert entities_rows["hit_at_3"].notna().all()

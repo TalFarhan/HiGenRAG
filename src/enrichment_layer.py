@@ -34,7 +34,7 @@ import logging
 import sys
 from dataclasses import asdict, is_dataclass
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any, Optional, Sequence
 
 import numpy as np
 from sentence_transformers import SentenceTransformer
@@ -53,7 +53,10 @@ from semantic_chunker import (
     reduce_embeddings_for_gmm,
     split_document_into_sentences,
 )
+from anchor_query_utils import validate_anchor_queries
 from generative_threading import (
+    ANCHOR_QUERY_STYLES_MULTI,
+    ANCHOR_STRATEGY_STYLE,
     associate_queries_to_chunks,
     generate_global_anchor_queries,
 )
@@ -188,6 +191,11 @@ def enrich_chunk_set(
     use_llm: bool = True,
     pca_components: Optional[int] = None,
     batch_size: int = 64,
+    dataset_name: str | None = None,
+    force_topic_anchors: bool = False,
+    n_anchor_queries: int = 1,
+    anchor_query_styles: Sequence[str] = ANCHOR_QUERY_STYLES_MULTI,
+    anchor_query_strategy: str = ANCHOR_STRATEGY_STYLE,
 ) -> EnrichmentResult:
     """Apply the full enrichment pipeline to any list of chunks.
 
@@ -200,7 +208,9 @@ def enrich_chunk_set(
     4. Fit a global GMM and label every sentence with a topic id.
     5. Majority-vote per chunk to assign ``topic_id``.
     6. Collect core sentences (highest cosine sim to centroid) per topic.
-    7. Generate exactly one global anchor query per topic via Groq.
+    7. Generate ``n_anchor_queries`` global anchor query/queries per topic via
+       Groq (one technical query by default; the ``semantic_gmm_multi`` variant
+       requests several diverse styles per topic).
     8. Associate anchor queries to chunks by cosine similarity.
     9. Run the supervised BERTopic enrichment to fill ``keywords`` per chunk.
 
@@ -213,7 +223,26 @@ def enrich_chunk_set(
     embedding_model : SentenceTransformer or None
         Pre-loaded model; loaded on demand if omitted.
     use_llm : bool
-        If False, mock anchor queries are used instead of Groq.
+        Must be True; Groq anchor generation is required (no mock fallback).
+    dataset_name : str or None
+        Dataset slug used to resolve adaptive anchor-chunk similarity thresholds
+        (e.g. ``topiocqa`` enables distribution-based cutoffs).
+    force_topic_anchors : bool
+        When True, assign each chunk its GMM ``topic_id`` anchor (100% baseline
+        coverage) in addition to flexible top-K extras. When False, only the
+        cosine top-K pass runs (selective association).
+    n_anchor_queries : int
+        Number of anchor queries to generate per global topic. ``1`` (default)
+        preserves the single-query variants exactly; ``> 1`` enables the
+        multi-style generation used by ``semantic_gmm_multi``.
+    anchor_query_styles : sequence of str
+        Register styles requested per topic when ``n_anchor_queries > 1``
+        (sliced to ``n_anchor_queries`` entries). Ignored for single-query runs.
+    anchor_query_strategy : str
+        Anchor generation strategy forwarded to ``generate_global_anchor_queries``.
+        ``"style"`` (default) keeps the single/multi register-style behavior;
+        ``"entities"`` selects the entity-driven Chain-of-Thought generation used
+        by ``semantic_gmm_entities`` (``n_anchor_queries`` is then ignored).
     pca_components : int or None
         Override the PCA component count; ``None`` uses the global default
         from :mod:`semantic_chunker`.
@@ -302,19 +331,44 @@ def enrich_chunk_set(
         embeddings, sentence_labels, flat_sentences, top_n=8,
     )
 
-    # 7. Generate one anchor query per topic.
+    # 7. Generate one anchor query per topic (Groq required; fails on API error).
+    if not use_llm:
+        raise ValueError(
+            "enrich_chunk_set requires use_llm=True; mock anchor queries are disabled."
+        )
     anchor_queries, anchor_topic_ids, _k = generate_global_anchor_queries(
-        topics_payload, use_llm=use_llm,
+        topics_payload,
+        use_llm=True,
+        n_queries=n_anchor_queries,
+        styles=anchor_query_styles,
+        strategy=anchor_query_strategy,
     )
 
-    # 8. Associate anchor queries to chunks via cosine similarity.
+    # 8. Associate anchor queries (optional topic-id baseline + cosine flexible top-K).
     chunk_texts = [str(c["text"]) for c in normalised]
+    chunk_topic_ids = [int(c.get("topic_id", -1)) for c in normalised]
     associations = associate_queries_to_chunks(
-        anchor_queries, anchor_topic_ids, chunk_texts, model,
+        anchor_queries,
+        anchor_topic_ids,
+        chunk_texts,
+        model,
+        chunk_topic_ids=chunk_topic_ids if force_topic_anchors else None,
+        force_topic_anchors=force_topic_anchors,
+        dataset_name=dataset_name,
     )
     for i, ch in enumerate(normalised):
         rows = associations.get(i, [])
-        ch["anchor_queries"] = [str(r["text"]) for r in rows]
+        ch["anchor_queries"] = validate_anchor_queries(
+            [str(r["text"]) for r in rows]
+        )
+
+    n_with_anchors = sum(1 for ch in normalised if ch.get("anchor_queries"))
+    logger.info(
+        "Post-association: %d/%d chunks carry anchor_queries (dataset=%r).",
+        n_with_anchors,
+        len(normalised),
+        dataset_name,
+    )
 
     # 9. BERTopic-driven keywords (no UMAP/HDBSCAN; uses chunk topic ids).
     #    We feed plain dict chunks through a lightweight adapter so we can

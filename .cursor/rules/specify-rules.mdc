@@ -1,0 +1,41 @@
+﻿---
+description: Project Development Guidelines
+globs: ["**/*"]
+alwaysApply: true
+---
+# agents_pro Development Guidelines
+
+Auto-generated from all feature plans. Last updated: 2026-06-08
+
+## Active Technologies
+- Python 3.11 (matches existing project tooling) + `streamlit` (UI); Python standard library (`pathlib`, `dataclasses`, `enum`) for scanning, file reading, and logic. No new heavyweight deps. (002-speckit-prompt-builder)
+- Local filesystem read-only access to reports under `output_100/{dataset}_output_100/{dataset}/comparison_report.md` (no database, no writes). (002-speckit-prompt-builder)
+- Python 3.11 (matches existing project tooling) + `streamlit` (UI shell), `pandas` (tabular model), `altair` (chart specs; (002-speckit-prompt-builder)
+- Local filesystem read-only access to `output_100/{dataset}_output_100/{dataset}/comparison_report.json` (002-speckit-prompt-builder)
+
+- Python 3.11 (matches existing project tooling) + `streamlit` (UI); Python standard library (`pathlib`, `dataclasses`) for file reading and logic. No new heavyweight deps. (002-speckit-prompt-builder)
+
+## Project Structure
+
+```text
+backend/
+frontend/
+tests/
+```
+
+## Commands
+
+cd src; pytest; ruff check .
+
+## Code Style
+
+Python 3.11 (matches existing project tooling): Follow standard conventions
+
+## Recent Changes
+- 002-speckit-prompt-builder: Added Python 3.11 (matches existing project tooling) + `streamlit` (UI shell), `pandas` (tabular model), `altair` (chart specs;
+- 002-speckit-prompt-builder: Added Python 3.11 (matches existing project tooling) + `streamlit` (UI); Python standard library (`pathlib`, `dataclasses`, `enum`) for scanning, file reading, and logic. No new heavyweight deps.
+
+- 002-speckit-prompt-builder: Added Python 3.11 (matches existing project tooling) + `streamlit` (UI); Python standard library (`pathlib`, `dataclasses`) for file reading and logic. No new heavyweight deps.
+
+<!-- MANUAL ADDITIONS START -->
+<!-- MANUAL ADDITIONS END -->

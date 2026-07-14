@@ -1,0 +1,148 @@
+{
+  "embedding_model": "sentence-transformers/all-mpnet-base-v2",
+  "k": 11,
+  "topics": [
+    {
+      "topic_id": 0,
+      "core_sentences": [
+        "She wrote journals (which span more than 60 years, beginning when she was 11 years old and ending shortly before her death), novels, critical studies, essays, short stories, and erotica.",
+        "She spent some time in Spain and Cuba, but lived most of her life in the United States, where she became an established author.",
+        "A great deal of her work, including \"Delta of Venus\" and \"Little Birds\", was published posthumously.",
+        "She also wrote the world's longest-running play, a murder mystery, \"The Mousetrap\", and six romances under the name Mary Westmacott.",
+        "She is best known for her 66 detective novels and 14 short story collections, particularly those revolving around her fictional detectives Hercule Poirot and Miss Marple.",
+        "She is known for her two best-selling novels, \"The Fountainhead\" and \"Atlas Shrugged\", and for developing a philosophical system she called Objectivism.",
+        "After two early novels that were initially unsuccessful in America, she achieved fame with her 1943 novel, \"The Fountainhead\".",
+        "Ayn Rand\n\nAyn Rand ( ; born Alisa Zinov'yevna Rosenbaum , Russian: Али́са Зино́вьевна Розенба́ум ; February 2 [O.S."
+      ]
+    },
+    {
+      "topic_id": 1,
+      "core_sentences": [
+        "It has a deep thick fur which is brown in summer and white in winter.",
+        "Descended from dogs brought to Russia from central Asian countries, it is similar in shape to a greyhound, and is also a member of the sighthound family.",
+        "The beagle is a scent hound, developed primarily for hunting hare.",
+        "Beagle\n\nThe Beagle is a breed of small hound, similar in appearance to the much larger foxhound.",
+        "A sea eagle, it has two known subspecies and forms a species pair with the white-tailed eagle (\"Haliaeetus albicilla\").",
+        "It is well adapted to living in cold environments.",
+        "The better known of the two, \"Amaryllis belladonna\", is a native of the Western Cape region of South Africa, particularly the rocky southwest area between the Olifants River Valley to Knysna.",
+        "It is a popular pet due to its size, good temper, and lack of inherited health problems."
+      ]
+    },
+    {
+      "topic_id": 2,
+      "core_sentences": [
+        "Amsterdam\n\nAmsterdam ( ; ] ) is the capital and most populous municipality of the Kingdom of the Netherlands.",
+        "The city's metropolitan area is the largest in the Middle East and the Arab world, and the 15th-largest in the world, and is associated with ancient Egypt, as the famous Giza pyramid complex and the ancient city of Memphis are located in its geographical area.",
+        "Cairo has long been a center of the region's political and cultural life, and is titled \"the city of a thousand minarets\" for its preponderance of Islamic architecture.",
+        "The metropolitan area comprises much of the northern part of the Randstad, one of the larger conurbations in Europe, with a population of approximately 7 million.",
+        "Cairo\n\nCairo ( ; Arabic: القاهرة‎ ‎ \"al-Qāhirah \", , Coptic: \"Kahire \") is the capital and largest city of Egypt.",
+        "Cairo is considered a World City with a \"Beta +\" classification according to GaWC.",
+        "Its status as the capital is mandated by the Constitution of the Netherlands, although it is not the seat of the government, which is The Hague.",
+        "About 24 km south-southeast of Cologne, Bonn is in the southernmost part of the Rhine-Ruhr region, Germany's largest metropolitan area, with over 11 million inhabitants."
+      ]
+    },
+    {
+      "topic_id": 3,
+      "core_sentences": [
+        "Lee's Army of Northern Virginia, halting Lee's invasion of the North.",
+        "Battle of Peleliu\n\nThe Battle of Peleliu, codenamed Operation Stalemate II by the United States military, was fought between the U.S.",
+        "It tells the fact-based story of two athletes in the 1924 Olympics: Eric Liddell, a devout Scottish Christian who runs for the glory of God, and Harold Abrahams, an English Jew who runs to overcome prejudice.",
+        "The film takes place early in the title character's war on crime, and depicts a battle with his arch-nemesis the Joker.",
+        "Boeing B-17 Flying Fortress\n\nThe Boeing B-17 Flying Fortress is a four-engine heavy bomber developed in the 1930s for the United States Army Air Corps (USAAC).",
+        "history.",
+        "The battle involved the largest number of casualties of the entire war and is often described as the war's turning point.",
+        "It is the first installment of Warner Bros.' initial \"Batman\" film series."
+      ]
+    },
+    {
+      "topic_id": 4,
+      "core_sentences": [
+        "He became a U.S.",
+        "He went on to lead the Labour Party to an unexpected landslide victory at the 1945 general election; forming the first Labour majority government, and a mandate to implement its postwar reforms.",
+        "He was re-elected with a narrow majority at the 1950 general election.",
+        "A Democrat who ran with Lincoln on the National Union ticket, Johnson came to office as the Civil War concluded.",
+        "In 1940, Attlee took Labour into the wartime coalition government and served under Winston Churchill, becoming the first person to hold the office of Deputy Prime Minister of the United Kingdom.",
+        "Johnson became president as he was vice president at the time of the assassination of Abraham Lincoln.",
+        "However, he was narrowly defeated by the Conservatives under the leadership of Winston Churchill; despite winning the most votes of any political party in any general election in British political history until the Conservative Party's fourth consecutive victory in 1992.",
+        "In the following year, Attlee called a snap general election, hoping to increase his parliamentary majority."
+      ]
+    },
+    {
+      "topic_id": 5,
+      "core_sentences": [
+        "The airline is based in Waterside near its main hub at London Heathrow Airport.",
+        "It was established to act as the English Government's banker and is still one of the bankers for the Government of the United Kingdom.",
+        "It is listed on the London Stock Exchange and in the FTSE 100 Index.",
+        "(] ) is a multinational aerospace and transportation company based in Montreal, Quebec, Canada.",
+        "Baltimore Orioles\n\nThe Baltimore Orioles are an American professional baseball team based in Baltimore, Maryland.",
+        "In January 2011 BA merged with Iberia, creating the International Airlines Group (IAG), a holding company registered in Madrid, Spain.",
+        "They are one of two MLB franchises to have never won a division title (the other team is the Miami Marlins).",
+        "British Airways\n\nBritish Airways (BA) is the largest airline in the United Kingdom based on fleet size, or the second largest, behind easyJet, when measured by passengers carried."
+      ]
+    },
+    {
+      "topic_id": 6,
+      "core_sentences": [
+        "( ; May 3, 1903 – October 14, 1977) was an American singer and actor.",
+        "Spears's first and second studio albums, \"...Baby One More Time\" (1999) and \"Oops!...",
+        "Kelly, who became her mentor, as well as lead songwriter and producer of her debut album, \"Age Ain't Nothing but a Number\".",
+        "I Did It Again\" (2000), became international successes, with the former becoming the best-selling album by a teenage solo artist.",
+        "Born in McComb, Mississippi, and raised in Kentwood, Louisiana, she performed acting roles in stage productions and television shows as a child before signing with Jive Records in 1997.",
+        "Aaliyah\n\nAaliyah Dana Haughton ( ; January 16, 1979 – August 25, 2001) was an American singer, actress, and model.",
+        "Kelly, Aaliyah ended her contract with Jive and signed with Atlantic Records.",
+        "Britney Spears\n\nBritney Jean Spears (born December 2, 1981) is an American singer, dancer, and actress."
+      ]
+    },
+    {
+      "topic_id": 7,
+      "core_sentences": [
+        "It is the seventh-largest country in Africa and is bordered by Namibia to the south, the Democratic Republic of the Congo to the north, Zambia to the east, and the Atlantic Ocean to west.",
+        "Geography of the Central African Republic\n\nThe Central African Republic is a landlocked nation within the interior of the African continent.",
+        "It is situated in the western area of the North Atlantic and 100 km east of the Windward Islands and the Caribbean Sea; therein, it is about 168 km east of the islands of Saint Vincent and the Grenadines and 400 km north-east of Trinidad and Tobago.",
+        "It is bordered by Libya to the north, Sudan to the east, the Central African Republic to the south, Cameroon and Nigeria to the southwest and Niger to the west.",
+        "It is the fifth largest country in Africa in terms of area.",
+        "In a broader sense the Antarctic region include the ice shelves, waters, and island territories in the Southern Ocean situated south of the Antarctic Convergence, a zone approximately 32 to wide varying in latitude seasonally.",
+        "Antarctic\n\nThe Antarctic (US English , UK English or and or ) is a polar region, specifically the region around the Earth's South Pole, opposite the Arctic region around the North Pole.",
+        "It is bordered by the countries of Cameroon, Chad, Sudan, South Sudan, the Democratic Republic of the Congo and the Republic of the Congo."
+      ]
+    },
+    {
+      "topic_id": 8,
+      "core_sentences": [
+        "January 20] 1905  – March 6, 1982) was a Russian-American novelist, philosopher, playwright, and screenwriter.",
+        "Albert Camus\n\nAlbert Camus (] ; 7 November 1913 – 4 January 1960) was a French philosopher, author, and journalist.",
+        "Albert Einstein\n\nAlbert Einstein (14 March 1879 – 18 April 1955) was a German-born theoretical physicist.",
+        "He won the Nobel Prize in Literature in 1957.",
+        "Alan Turing\n\nAlan Mathison Turing ( ; 23 June 1912 – 7 June 1954) was an English computer scientist, mathematician, logician, cryptanalyst, philosopher and theoretical biologist.",
+        "Einstein developed the theory of relativity, one of the two pillars of modern physics (alongside quantum mechanics).",
+        "Einstein's work is also known for its influence on the philosophy of science.",
+        "Lewis\n\nClive Staples Lewis (29 November 1898 – 22 November 1963) was a British novelist, poet, academic, medievalist, literary critic, essayist, lay theologian, broadcaster, lecturer, and Christian apologist."
+      ]
+    },
+    {
+      "topic_id": 9,
+      "core_sentences": [
+        "A composer of both secular and sacred music, and a pioneer in the development of opera, he is considered a crucial transitional figure between the Renaissance and the Baroque periods of music history.",
+        "His best-known work is a series of violin concertos known as \"The Four Seasons\".",
+        "Born in Venice, he is recognized as one of the greatest Baroque composers, and his influence during his lifetime was widespread across Europe.",
+        "Antonio Vivaldi\n\nAntonio Lucio Vivaldi (] ; 4 March 1678 – 28 July 1741) was an Italian Baroque composer, virtuoso violinist, teacher and cleric.",
+        "Antonio Salieri\n\nAntonio Salieri (] ; 18 August 17507 May 1825) was an Italian classical composer, conductor, and teacher.",
+        "He composed many instrumental concertos, for the violin and a variety of other instruments, as well as sacred choral works and more than forty operas.",
+        "Alessandro Scarlatti\n\nPietro Alessandro Gaspare Scarlatti (2 May 1660 – 22 October 1725) was an Italian Baroque composer, especially famous for his operas and chamber cantatas.",
+        "Claudio Monteverdi\n\nClaudio Giovanni Antonio Monteverdi (] ; 15 May 1567 (baptized) – 29 November 1643) was an Italian composer, string player and choirmaster."
+      ]
+    },
+    {
+      "topic_id": 10,
+      "core_sentences": [
+        "Blue\n\nBlue is the colour between violet and green on the spectrum of visible light.",
+        "Blues with a higher frequency and thus a shorter wavelength appear more violet, while those with a lower frequency and a longer wavelength gradually appear more green.",
+        "In painting and traditional colour theory, blue is one of the three primary colours of pigments, along with red and yellow, which can be mixed to form a wide gamut of colours.",
+        "Blue is also a primary colour in the RGB colour model, used to create all the colours on the screen of a television or computer monitor.",
+        "Human eyes perceive blue when observing light with a wavelength between 450 and 495 nanometres.",
+        "Pure blue, in the middle, has a wavelength of 470 nanometres.",
+        "Red and blue mixed together form violet, blue and yellow together form green."
+      ]
+    }
+  ]
+}

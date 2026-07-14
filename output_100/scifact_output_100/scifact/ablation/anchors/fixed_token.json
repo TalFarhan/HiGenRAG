@@ -1,0 +1,253 @@
+{
+  "embedding_model": "sentence-transformers/all-mpnet-base-v2",
+  "k": 19,
+  "topics": [
+    {
+      "topic_id": 0,
+      "core_sentences": [
+        "patients without prior use of OACs, the risk of in-hospital mortality was higher among patients with prior use of warfarin (adjusted risk difference [ARD], 9.0% [97.5% CI, 7.9% to 10.1%]; adjusted odds ratio [AOR], 1.62 [97.5% CI, 1.53 to 1.71]) and higher among patients with prior use of NOACs (ARD, 3.3% [97.5% CI, 1.7% to 4.8%]; AOR, 1.21 [97.5% CI, 1.11-1.32]).",
+        "The difference in mortality between NOAC-treated patients and warfarin-treated patients was numerically greater among patients with prior use of dual antiplatelet agents (32.7% vs 47.1%; ARD, −15.0% [95.5% CI, −26.3% to −3.8%]; AOR, 0.50 [97.5% CI, 0.29 to 0.86]) than among those taking these agents without prior antiplatelet therapy (26.4% vs 31.7%; ARD, −5.0% [97.5% CI, −6.8% to −3.2%]; AOR, 0.77 [97.5% CI, 0.70 to 0.85]), although the interaction P value (.07) was not statistically significant.",
+        "Among 1279 diabetic patients undergoing percutaneous coronary intervention (PCI) during index hospitalization, the use of these agents was associated with a mortality reduction at 30 days from 4.0% to 1.2% (OR 0.30; 95% CI 0.14 to 0.69; P=0.002).",
+        "Compared with patients without prior use of OACs, the risk of in-hospital mortality was higher among patients with prior use of warfarin (adjusted risk difference [ARD], 9.0% [97.5% CI, 7.9%",
+        "Prior use of NOACs, compared with prior use of warfarin, was associated with lower risk of in-hospital mortality.",
+        "Objective To assess the association between preceding oral anticoagulant use (warfarin, NOACs, and no oral anticoagulants [OACs]) and in-hospital mortality among patients with ICH.",
+        "Compared with patients with prior use of warfarin, patients with prior use of NOACs had a lower risk of in-hospital mortality (ARD, −5.7% [97.5% CI, −7.3% to −4.2%]; AOR, 0.75 [97.5% CI, 0.69 to 0.81]).",
+        "CONCLUSIONS This meta-analysis, including the entire large-scale trial experience of intravenous platelet GP IIb/IIIa inhibitors for the medical management of non-ST-segment-elevation ACS, shows that these agents may significantly reduce mortality at 30 days in diabetic patients."
+      ]
+    },
+    {
+      "topic_id": 1,
+      "core_sentences": [
+        "We also show that the PTENP1 locus is selectively lost in human cancer.",
+        "Although inactivating mutations in A20 in lymphoma suggest A20 can act as a tumor suppressor, similar point mutations have not been identified through glioma genomic sequencing: in fact, our data suggest A20 may function as a tumor enhancer in glioma through promotion of GSC survival.",
+        "We determined that A20 (TNFAIP3), a regulator of cell survival and the NF-kappaB pathway, is overexpressed in GSCs relative to non-stem glioblastoma cells at both the mRNA and protein levels.",
+        "We extended our analysis to other cancer-related genes that possess pseudogenes, such as oncogenic KRAS.",
+        "To identify components of this pathway, we performed an RNAi-based kinome screen in human cells.",
+        "However, when NVP-BEZ235 was combined with a mitogen-activated protein kinase kinase (MEK) inhibitor, ARRY-142886, there was marked synergy in shrinking these Kras-mutant cancers.",
+        "These results define PPM1D as a frequent target of somatic mutation and as a potential therapeutic target in brainstem gliomas.",
+        "In silico analysis of a glioma patient genomic database indicates that A20 overexpression and amplification is inversely correlated with survival."
+      ]
+    },
+    {
+      "topic_id": 2,
+      "core_sentences": [
+        "Given these well-established functions, it might be expected that mitochondrial dysfunction would give rise to a simple and predictable set of defects in all tissues.",
+        "This hypothesis has been implicated in the pathogenesis of diabetes, lupus and multiple sclerosis (MS).",
+        "We have previously found that CMA activity declines in aged organisms and have proposed that this failure in cellular clearance could contribute to the accumulation of altered proteins, the abnormal cellular homeostasis and, eventually, the functional loss characteristic of aged organisms.",
+        "With accumulating studies on proteomic acetylation, lysine acetylation also involves in cell immune status and degenerative diseases, for example, Alzheimer’s disease and Huntington’s disease.",
+        "However, mitochondrial dysfunction has pleiotropic effects in multicellular organisms.",
+        "It has been proposed that improvement occurs through reduction in total (tHcy) or free (non-protein bound) homocysteine (fHcy).",
+        "Analysis of the underlying mechanisms revealed that rapamycin increased longevity specifically through the TORC1 branch of the TOR pathway, through alterations to both autophagy and translation.",
+        "Mitochondrial iron chelation also alleviated CS-induced impairment of MCC, CS-induced pulmonary inflammation and CS-associated lung injury in mice with established COPD, suggesting a critical functional role and potential therapeutic intervention for the mitochondrial-iron axis in COPD."
+      ]
+    },
+    {
+      "topic_id": 3,
+      "core_sentences": [
+        "The aim of this study was to assess whether HPV DNA testing in the first screen decreases detection of cervical intraepithelial neoplasia (CIN) grade 3 or worse, CIN grade 2 or worse, and cervical cancer in the second screening.",
+        "INTERPRETATION Implementation of HPV DNA testing in cervical screening leads to earlier detection of clinically relevant CIN grade 2 or worse, which when adequately treated, improves protection against CIN grade 3 or worse and cervical cancer.",
+        "BACKGROUND Human papillomavirus (HPV) testing is more sensitive for the detection of high-grade cervical lesions than is cytology, but detection of HPV by DNA screening in two screening rounds 5 years apart has not been assessed.",
+        "METHODS In this randomised trial, women aged 29-56 years participating in the cervical screening programme in the Netherlands were randomly assigned to receive HPV DNA (GP5+/6+-PCR method) and cytology co-testing or cytology testing alone, from January, 1999, to September, 2002.",
+        "Early detection of high-grade cervical legions caused by HPV16 was a major component of this benefit.",
+        "In the second screen, fewer HPV16-positive CIN grade 3 or worse were detected in the intervention group than in the control group (17 of 9481 vs 35 of 9354; 0·48, 0·27-0·85; p=0·012); detection of non-HPV16-positive CIN grade 3 or worse did not differ between groups (25 of 9481 vs 25 of 9354; 0·99, 0·57-1·72; p=1·00).",
+        "Our results lend support to the use of HPV DNA testing for all women aged 29 years and older.",
+        "At the second screening 5 years later, HPV DNA and cytology co-testing was done in both groups; researchers were masked to the patient's assignment."
+      ]
+    },
+    {
+      "topic_id": 4,
+      "core_sentences": [
+        "Participants receiving CBT improved their sleep efficiency from 81.4% at pretreatment to 90.1% at 6-month follow-up compared with a decrease from 82.3% to 81.9% in the zopiclone group.",
+        "DATA SOURCES Medline (1966 to August 2012), PubMed (2008 to August 2012), Embase (1980 to August 2012), CINAHL (1981 to August 2012), the Cochrane database of systematic reviews, and the Cochrane database of registered clinical trials.",
+        "Total sleep time was similar in all 3 groups; at 6 months, patients receiving CBT had better sleep efficiency using polysomnography than those taking zopiclone.",
+        "CONCLUSION These results suggest that interventions based on CBT are superior to zopiclone treatment both in short- and long-term management of insomnia in older adults.",
+        "CONCLUSION These results suggest that interventions based on CBT are superior to zopiclone treatment both in short- and long-term management of insomnia in older adults.",
+        "RESULTS CBT resulted in improved short- and long-term outcomes compared with zopiclone on 3 out of 4 outcome measures.",
+        "REVIEW REGISTRATION International Prospective Register of Systematic Reviews CRD42011001209 Please see later in the article for the Editors' Summary.",
+        "INTERVENTION CBT (sleep hygiene, sleep restriction, stimulus control, cognitive therapy, and relaxation; n = 18), sleep medication (7.5-mg zopiclone each night; n = 16), or placebo medication (n = 12)."
+      ]
+    },
+    {
+      "topic_id": 5,
+      "core_sentences": [
+        "Earlier initiation of antiretroviral therapy may be a key component of global and national strategies to control the HIV-associated tuberculosis syndemic.",
+        "METHODS AND FINDINGS We developed a mathematical model to predict the potential impact on transmission outcomes of introducing ACT as first-line treatment for uncomplicated malaria in six areas of varying transmission intensity in Tanzania.",
+        "Antiretroviral therapy is strongly associated with a reduction in the incidence of tuberculosis in all baseline CD4 count categories: (1) less than 200 cells/µl (hazard ratio [HR] 0.16, 95% confidence interval [CI] 0.07 to 0.36), (2) 200 to 350 cells/µl (HR 0.34, 95% CI 0.19 to 0.60), (3) greater than 350 cells/µl (HR 0.43, 95% CI 0.30 to 0.63), and (4) any CD4 count (HR 0.35, 95% CI 0.28 to 0.44).",
+        "An efficacious antimalarial regimen with no specific gametocytocidal properties but a long prophylactic time was estimated to be more effective at reducing transmission than a short-acting ACT in the highest-transmission setting.",
+        "CONCLUSIONS Antiretroviral therapy is strongly associated with a reduction in the incidence of tuberculosis across all CD4 count strata.",
+        "CONCLUSIONS Antiretroviral therapy is strongly associated with a reduction in the incidence of tuberculosis across all CD4 count strata.",
+        "Randomised controlled trials, prospective cohort studies, and retrospective cohort studies were included if they compared tuberculosis incidence by antiretroviral therapy status in HIV-infected adults for a median of over 6 mo in developing countries.",
+        "Antiretroviral Therapy for Prevention of Tuberculosis in Adults with HIV: A Systematic Review and Meta-Analysis\n\nBACKGROUND Human immunodeficiency virus (HIV) infection is the strongest risk factor for developing tuberculosis and has fuelled its resurgence, especially in sub-Saharan Africa."
+      ]
+    },
+    {
+      "topic_id": 6,
+      "core_sentences": [
+        "It is often unclear how much of this variation derives from chance, external signals, or attempts by individual cells to exert autonomous phenotypic programs.",
+        "Memory and Modularity in Cell-Fate Decision Making\n\nGenetically identical cells sharing an environment can display markedly different phenotypes.",
+        "Our study demonstrates that avian somatic cells possess an inherent sex identity and that, in birds, sexual differentiation is substantively cell autonomous.",
+        "Somatic sex identity is cell-autonomous in the chicken\n\nIn the mammalian model of sex determination, embryos are considered to be sexually indifferent until the transient action of a sex-determining gene initiates gonadal differentiation.",
+        "We suggest that allostery is a critical feature underlying the generation of diversity in hormone response networks.",
+        "However, specific ontogenies of individual populations and the overall functional organization of this cellular network are not well defined.",
+        "Division of individual HSCs in culture revealed no asymmetric segregation of the label.",
+        "Here we have examined three lateral gynandromorph chickens (a rare, naturally occurring phenomenon in which one side of the animal appears male and the other female) to investigate the sex-determining mechanism in birds."
+      ]
+    },
+    {
+      "topic_id": 7,
+      "core_sentences": [
+        "Here, we show that an inhibitory MHC I receptor, Ly49Q, was crucial for the swift polarization of and tissue infiltration by neutrophils.",
+        "This is accompanied by suppression of MYC signaling and an increase in the T cell chemoattractant CCL5.",
+        "The Ly49Q receptor plays a crucial role in neutrophil polarization and migration by regulating raft trafficking.",
+        "We propose that Ly49Q is pivotal in switching neutrophils to their polarized morphology and rapid migration upon inflammation, through its spatiotemporal regulation of membrane rafts and raft-associated signaling molecules.",
+        "However, in the presence of inflammatory stimuli, Ly49Q mediated rapid neutrophil polarization and tissue infiltration in an ITIM-domain-dependent manner.",
+        "Analyzing dendritic cell (DC) migration, we showed that these distinct cellular responses depended on the mode of chemokine presentation within tissues.",
+        "During the steady state, Ly49Q inhibited neutrophil adhesion by preventing focal-complex formation, likely by inhibiting Src and PI3 kinases.",
+        "T cell receptor-proximal signals are sustained in peripheral microclusters and terminated in the central supramolecular activation cluster."
+      ]
+    },
+    {
+      "topic_id": 8,
+      "core_sentences": [
+        "RESULTS During phase 1, a draft genome of the STEC outbreak strain was obtained.",
+        "In phase 1, a de novo assembly approach was developed to obtain a draft genome of the outbreak strain.",
+        "In phase 3, sequences from Clostridium difficile, Campylobacter jejuni, Campylobacter concisus, and Salmonella enterica were recovered.",
+        "In phase 2, the depth of coverage of the outbreak strain genome was determined in each sample.",
+        "CONCLUSIONS AND RELEVANCE These results suggest the potential of metagenomics as a culture-independent approach for the identification of bacterial pathogens during an outbreak of diarrheal disease.",
+        "During phase 2, the outbreak strain genome was recovered from 10 samples at greater than 10-fold coverage and from 26 samples at greater than 1-fold coverage.",
+        "MAIN OUTCOMES AND MEASURES The recovery of genome sequence data for the purposes of identification and characterization of the outbreak strain and other pathogens from fecal samples.",
+        "A culture-independent sequence-based metagenomics approach to the investigation of an outbreak of Shiga-toxigenic Escherichia coli O104:H4."
+      ]
+    },
+    {
+      "topic_id": 9,
+      "core_sentences": [
+        "We therefore did a genome-wide association study of LDL-cholesterol concentrations.",
+        "FINDINGS In our initial scan, we found two SNPs (rs599839 [p=1.7x10(-15)] and rs4970834 [p=3.0x10(-11)]) that showed genome-wide statistical association with LDL cholesterol at chromosomal locus 1p13.3.",
+        "METHODS We used genome-wide association data from up to 11,685 participants with measures of circulating LDL-cholesterol concentrations across five studies, including data for 293 461 autosomal single nucleotide polymorphisms (SNPs) with a minor allele frequency of 5% or more that passed our quality control criteria.",
+        "Meta-analysis of data from all studies showed an association of SNPs rs599839 (combined p=1.2x10(-33)) and rs646776 (p=4.8x10(-20)) with LDL-cholesterol concentrations.",
+        "SNPs rs599839 and rs646776 both explained around 1% of the variation in circulating LDL-cholesterol concentrations and were associated with about 15% of an SD change in LDL cholesterol per allele, assuming an SD of 1 mmol/L.",
+        "LDL-cholesterol concentrations: a genome-wide association study\n\nBACKGROUND LDL cholesterol has a causal role in the development of cardiovascular disease.",
+        "Statistical approaches, including meta-analysis and linkage disequilibrium plots, were used to refine association signals; we analysed pooled data from all seven populations to determine the effect of each SNP on variations in circulating LDL-cholesterol concentrations.",
+        "INTERPRETATION We found evidence for a novel locus for LDL cholesterol on chromosome 1p13.3."
+      ]
+    },
+    {
+      "topic_id": 10,
+      "core_sentences": [
+        "0·292), nor for subgroups of women invited for the first time (CIN grade 3 or worse in women aged 29-33 years: 102 of 3139 vs 105 of 3128; 0·97, 0·74-1·27; CIN grade 2 or worse in women aged 29-33 years: 153 of 3139 vs 151 of 3128; 1·01, 0·81-1·26; CIN grade 3 or worse in women aged 34-56 years: 157 of 16,860 vs 167 of 16 978; 0·95, 0·76-1·18; CIN grade 2 or worse in women aged 34-56 years: 274 of 16,860 vs 248 of 16 978; 1·11, 0·94-1·32).",
+        "FINDINGS 22,420 women were randomly assigned to the intervention group and 22 518 to the control group; 19 999 in the intervention group and 20,106 in the control group were eligible for analysis at the first screen.",
+        "RESULTS 3357 studies were identified and reviewed for eligibility.",
+        "A total of 170 participants were randomized and 138 participants completed the 18-month assessment.",
+        "DESIGN Observational cohort study.",
+        "In the second round, CIN grade 3 or worse was less common in the intervention group than in the control group (88 of 19 579 in the intervention group vs 122 of 19,731 in the control group; relative risk 0·73, 95% CI 0·55-0·96; p=0·023).",
+        "0.29; 95% CI, 0.10-0.81).",
+        "RESULTS In an intent-to-treat analysis, participants in the intervention group improved 0.26 points (95% confidence interval, -0.89 to 0.54) and those in the usual care group deteriorated 1.04 points (95% confidence interval, 0.32 to 1.82) on the ADAS-Cog at the end of the intervention."
+      ]
+    },
+    {
+      "topic_id": 11,
+      "core_sentences": [
+        "Moreover, we found that the epigenetic state and microRNA (miRNA)-mediated regulation of ISGs correlates with enhanced antiviral response in granule cell neurons.",
+        "APOBEC3G is closely related to APOBEC1, the central component of an RNA-editing complex that deaminates a cytosine residue in apoB messenger RNA.",
+        "This might be partially explained by new interactions of miRNA/Argonaute complexes with RNA-binding proteins that relocate from different subcellular compartments during stress.",
+        "Most importantly, ADAR1 increases the maximum rate (Vmax) of pre-microRNA (miRNA) cleavage by Dicer and facilitates loading of miRNA onto RNA-induced silencing complexes, identifying a new role of ADAR1 in miRNA processing and RNAi mechanisms.",
+        "In this study, we investigated the interaction of the RNA editing mechanism with the RNA interference (RNAi) machinery and found that ADAR1 forms a complex with Dicer through direct protein-protein interaction.",
+        "High levels of miR-184 promoted proliferation but inhibited differentiation of aNSCs, whereas inhibition of miR-184 rescued the phenotypes associated with MBD1 deficiency.",
+        "Expression of exogenous Numbl could rescue the aNSC defects that result from either miR-184 overexpression or MBD1 deficiency.",
+        "Therefore, MBD1, miR-184, and Numbl form a regulatory network that helps control the balance between proliferation and differentiation of aNSCs."
+      ]
+    },
+    {
+      "topic_id": 12,
+      "core_sentences": [
+        "While the enzymes and protein complexes involved in these processes have been extensively studied, only little is known about the biological function of such N-terminal modification events.",
+        "Neither the exact protein composition of the T6SS organelle nor the mechanisms of effector selection and delivery are known.",
+        "Amino-terminal acetylation of proteins is a common modification found throughout the tree of life: the N-terminus of a nascent polypeptide chain becomes co-translationally acetylated, often after the removal of the initiating methionine residue.",
+        "Both the channel and the protomer interface contain residues conserved in the AmiS/UreI superfamily, suggesting the preservation of channel architecture and oligomeric state in this superfamily.",
+        "Our results highlight the power of Tn-seq for the discovery of new genes and novel pathways in sporulation and, combined with the recently completed null mutant collection, open the door for similar screens in other, less well-characterized processes.",
+        "This analysis identified mutants that are delayed in the initiation of sporulation, defective in membrane remodeling, and impaired in spore maturation.",
+        "An in silico approach suggested that the inability to form the central supramolecular activation cluster (cSMAC) could underlie the increased proliferation.",
+        "Here, we present a straightforward strategy to systematically study the functional relevance of N-terminal acetylations in cells and whole organisms."
+      ]
+    },
+    {
+      "topic_id": 13,
+      "core_sentences": [
+        "Autoimmunity due to molecular mimicry as a cause of neurological disease\n\nOne hypothesis that couples infection with autoimmune disease is molecular mimicry.",
+        "Our study establishes a clear link between viral infection, autoimmunity and neurological disease in humans.",
+        "We also found that the infection of lupus-prone mice with curli-producing bacteria triggered higher autoantibody titers compared to curli-deficient bacteria.",
+        "This could result in preferential recruitment of plasma cells from naive IgD- and IgM-expressing B cells, thus possibly explaining why the antibody response to TG2 bears signs of a primary immune response despite the disease chronicity.",
+        "These data reveal and begin to explain the variability in cytokine production by human immune cells in response to pathogens.",
+        "These data demonstrate the importance of molecular mimicry between an infecting agent and hnRNP-A1 in autoimmune disease of the CNS.",
+        "We hypothesized these antibodies would identify a central nervous system (CNS) autoantigen.",
+        "This was also observed in individuals with chronic granulomatous disease, who lack NADPH oxidase activity but still develop autoimmunity and type I IFN signatures."
+      ]
+    },
+    {
+      "topic_id": 14,
+      "core_sentences": [
+        "CONCLUSIONS In this animal model, viable 3DFC stimulates angiogenesis within a region of cardiac infarction and can augment a repair response in damaged tissue.",
+        "The hypothesis tested was that a viable 3DFC cardiac patch would stimulate an angiogenic response within an area of infarcted cardiac tissue.",
+        "After training, ecNOS mRNA expression was not different between LAD and LCx arterioles.",
+        "Human cardiovascular progenitor cells develop from a KDR+ embryonic-stem-cell-derived population\n\nThe functional heart is comprised of distinct mesoderm-derived lineages including cardiomyocytes, endothelial cells and vascular smooth muscle cells.",
+        "After completion of EX or SED programs, coronary arterioles ( approximately 100 microm in diameter) were isolated from collateral-dependent LCx (distal to occlusion) and nonoccluded left anterior descending coronary artery (LAD) regions of each heart.",
+        "Arterioles were studied by in vitro videomicroscopy or frozen for ecNOS mRNA analysis (RT-PCR techniques).",
+        "Studies in the mouse embryo and the mouse embryonic stem cell differentiation model have provided evidence indicating that these three lineages develop from a common Flk-1+ (kinase insert domain protein receptor, also known as Kdr) cardiovascular progenitor that represents one of the earliest stages in mesoderm specification to the cardiovascular lineages.",
+        "To determine whether a comparable progenitor is present during human cardiogenesis, we analysed the development of the cardiovascular lineages in human embryonic stem cell differentiation cultures."
+      ]
+    },
+    {
+      "topic_id": 15,
+      "core_sentences": [
+        "However, after adjusting for multiple covariates, women with natural menopause and more reproductive years had an increased risk of dementia (adjusted rate ratio [RR] for women with >39 reproductive years [highest quartile] compared with <34 reproductive years [lowest quartile], 1.78; 95% confidence interval [CI], 1.12-2.84).",
+        "CONCLUSION Our findings do not support the hypothesis that a longer reproductive period reduces risk of dementia in women who have natural menopause.",
+        "OBJECTIVE To determine whether a longer reproductive period, as an indicator of longer exposure to endogenous estrogens, is associated with lower risk of dementia and Alzheimer disease (AD) in women who have natural menopause.",
+        "MAIN OUTCOME MEASURES Incidence of dementia, based on Diagnostic and Statistical Manual of Mental Disorders, Revised Third Edition criteria, and AD, based on National Institute of Neurological Disorders and Stroke/Alzheimer's Disease and Related Disorders Association criteria, compared by quartiles of reproductive period among women with natural menopause.",
+        "Reproductive period and risk of dementia in postmenopausal women.",
+        "PARTICIPANTS A total of 3601 women aged 55 years or older who did not have dementia at baseline (1990-1993) and had information on age at menarche, age at menopause, and type of menopause.",
+        "After adjusting for age, dementia was not clearly associated with length of reproductive period.",
+        "A relationship between long-term exposure to endogenous estrogens and incident dementia has been hypothesized but not studied."
+      ]
+    },
+    {
+      "topic_id": 16,
+      "core_sentences": [
+        "Inhibiting this pathway or its activators (for example, FGFR) impairs tumour progression, which is partially rescued by restoring MDSCs or G-CSF.",
+        "Genetic ablation of cyclooxygenases (COX) or prostaglandin E synthases in Braf(V600E) mouse melanoma cells, as well as in Nras(G12D) melanoma or in breast or colorectal cancer cells, renders them susceptible to immune control and provokes a shift in the tumor inflammatory profile toward classic anti-cancer immune pathways.",
+        "These data identify a previously unknown mechanism of T-cell tolerance in cancer that is also pertinent to many pathological conditions associated with accumulation of MDSCs.",
+        "Use of this combination treatment schema in mouse models of NSCLC reverses tumor immune evasion and modulates T cell exhaustion state towards memory and effector T cell phenotypes.",
+        "AZA also increases viral defense gene expression in both tumor and immune cells, and reduces the percentage of macrophages and myeloid-derived suppressor cells in the tumor microenvironment.",
+        "Pre-clinical data demonstrate that inhibition of COX synergizes with anti-PD-1 blockade in inducing eradication of tumors, implying that COX inhibitors could be useful adjuvants for immune-based therapies in cancer patients.",
+        "Through type I IFN signaling, AZA increases the numbers of CD45+ immune cells and the percentage of active CD8+ T and natural killer (NK) cells in the tumor microenvironment, while reducing tumor burden and extending survival.",
+        "These findings establish a non-canonical oncogenic role of mTOR signalling in recruiting pro-tumorigenic MDSCs and show how defined cancer subsets may evolve to promote and depend on a distinct immune microenvironment."
+      ]
+    },
+    {
+      "topic_id": 17,
+      "core_sentences": [
+        "OBJECTIVE To estimate trends in childhood underweight by geographic regions of the world.",
+        "The perinatal mortality rate in the study county was higher than previously reported for both rural and urban areas in China.",
+        "MAIN OUTCOME MEASURES Linear mixed-effects modeling was used to estimate prevalence rates and numbers of underweight children by region in 1990 and 2015 and to calculate the changes (ie, increase or decrease) to these values between 1990 and 2015.",
+        "Estimates of global prevalence of childhood underweight in 1990 and 2015.",
+        "OBJECTIVES To explore the use of local civil registration data to assess the perinatal mortality in a typical rural county in a less developed province in China, 1999-2000.",
+        "DESIGN, SETTING, AND PARTICIPANTS Time series study of prevalence of underweight, defined as weight 2 SDs below the mean weight for age of the National Center for Health Statistics and World Health Organization (WHO) reference population.",
+        "Worldwide, the number of underweight children was projected to decline from 163.8 million in 1990 to 113.4 million in 2015, a change of -31% (95% CI, -40% to -20%).",
+        "The perinatal mortality rate was 69 per 1000 births, the rate of stillbirth was 24 per 1000 births, and the early neonatal mortality was 46 per 1000 live births."
+      ]
+    },
+    {
+      "topic_id": 18,
+      "core_sentences": [
+        "Using light and electron microscopy, we demonstrate that Arp2/3 complex inhibition via the drug CK666 dramatically altered LP actin architecture, slowed centripetal flow, drove a lamellipodial-to-filopodial shape change in suspended cells, and induced a novel actin structural organization during cell spreading.",
+        "This polarity is transiently lost during cell division in the neural keel but is re-established as daughter cells reintegrate into the neuroepithelium.",
+        "However, questions remain regarding the relative contributions of Arp2/3 complex versus other mechanisms of actin filament nucleation to processes such as path finding by neuronal growth cones; this is because of the lack of simple methods to inhibit Arp2/3 complex reversibly in living cells.",
+        "Here we identify an endocytosis-dependent mechanism of PIN polarity generation and analyse its developmental implications.",
+        "It also highlights the link between endocytosis-dependent polarity of individual cells and auxin distribution-dependent cell fate establishment for multicellular patterning.",
+        "Arp2/3 complex inhibition radically alters lamellipodial actin architecture, suspended cell shape, and the cell spreading process\n\nRecent studies have investigated the dendritic actin cytoskeleton of the cell edge's lamellipodial (LP) region by experimentally decreasing the activity of the actin filament nucleator and branch former, the Arp2/3 complex.",
+        "The inhibition of invadopodial structure assembly by cortactin depletion resulted in a block of matrix degradation due to failure of invadopodia formation.",
+        "Mouse and frog models for these birth defects have indicated that Van Gogh-like 2 (Vangl2, also known as Strabismus) and other components of planar cell polarity (PCP) signalling might control neurulation by promoting the convergence of neural progenitors to the midline."
+      ]
+    }
+  ]
+}

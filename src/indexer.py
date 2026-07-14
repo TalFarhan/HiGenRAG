@@ -38,6 +38,8 @@ import numpy as np
 from qdrant_client import QdrantClient
 from qdrant_client.models import (
     Distance,
+    Filter,
+    FilterSelector,
     PointStruct,
     TextIndexParams,
     TextIndexType,
@@ -47,12 +49,17 @@ from qdrant_client.models import (
 from sentence_transformers import SentenceTransformer
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from anchor_query_utils import (
+    clean_anchor_query,
+    FALLBACK_ANCHOR_QUERY,
+    validate_anchor_queries,
+)
 from semantic_chunker import EMBEDDING_DIM, EMBEDDING_MODEL_NAME
 
 logger = logging.getLogger(__name__)
 
 
-DEFAULT_QDRANT_DB_PATH = "output/qdrant_db"
+DEFAULT_QDRANT_DB_PATH = "output/qdrant_db"  # legacy default; use dataset_paths.qdrant_db_path()
 BATCH_UPSERT_SIZE = 64
 
 # Collection names used by the 4x2 ablation matrix. Keeping them centralised
@@ -70,6 +77,13 @@ ABLATION_COLLECTIONS: tuple[str, ...] = (
     COLLECTION_ENRICHED_CHUNKS,
 )
 
+
+def prefixed_collection_name(dataset_name: str, base_name: str) -> str:
+    """Return a dataset-scoped Qdrant collection name (e.g. ``topiocqa_baseline_char``)."""
+    from dataset_paths import prefixed_collection
+
+    return prefixed_collection(dataset_name, base_name)
+
 # Default payload schema for every collection. Mandatory fields are always
 # emitted; optional fields are dropped per-chunk if the value is missing.
 DEFAULT_PAYLOAD_FIELDS: tuple[str, ...] = (
@@ -83,6 +97,19 @@ DEFAULT_PAYLOAD_FIELDS: tuple[str, ...] = (
 )
 
 _MANDATORY_FIELDS: frozenset[str] = frozenset({"chunk_id", "doc_ids", "text"})
+
+# Supported sources for the dense vector. ``"text"`` embeds the chunk body
+# (default and used by every baseline/hybrid mode). ``"anchor_queries"``
+# embeds the joined generative anchor queries attached to the chunk - it is
+# the indexing primitive behind the ``queries_only`` evaluation mode that
+# tests whether searching against anchor queries alone is enough to recover
+# the gold documents.
+VECTOR_SOURCE_TEXT = "text"
+VECTOR_SOURCE_ANCHOR_QUERIES = "anchor_queries"
+SUPPORTED_VECTOR_SOURCES: tuple[str, ...] = (
+    VECTOR_SOURCE_TEXT,
+    VECTOR_SOURCE_ANCHOR_QUERIES,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -145,7 +172,15 @@ def _build_payload(
     if len(doc_ids) == 1:
         payload["doc_id"] = doc_ids[0]
 
-    for name in field_set - {"chunk_id", "doc_ids", "text"}:
+    optional_names = field_set - {"chunk_id", "doc_ids", "text"}
+    if "anchor_queries" in optional_names:
+        optional_names = optional_names - {"anchor_queries"}
+        # Enforce the shared List[str] schema on the payload (idempotent).
+        payload["anchor_queries"] = validate_anchor_queries(
+            extract_anchor_queries_from_chunk(chunk)
+        )
+
+    for name in optional_names:
         if name not in chunk:
             continue
         value = chunk[name]
@@ -164,6 +199,69 @@ def _has_full_text_fields(fields: Sequence[str]) -> list[str]:
     return [f for f in fields if f in candidates]
 
 
+def _normalize_anchor_query_strings(raw: Any) -> list[str]:
+    """Return deduplicated non-empty anchor strings from a payload/chunk value."""
+    if raw is None:
+        return []
+    if isinstance(raw, str):
+        cleaned = clean_anchor_query(raw.strip())
+        return [] if cleaned == FALLBACK_ANCHOR_QUERY else [cleaned]
+    if not isinstance(raw, (list, tuple)):
+        return []
+    seen: set[str] = set()
+    out: list[str] = []
+    for item in raw:
+        if not isinstance(item, str):
+            continue
+        cleaned = clean_anchor_query(item.strip())
+        if cleaned == FALLBACK_ANCHOR_QUERY:
+            continue
+        if cleaned not in seen:
+            seen.add(cleaned)
+            out.append(cleaned)
+    return out
+
+
+def extract_anchor_queries_from_chunk(chunk: dict[str, Any]) -> list[str]:
+    """Collect anchor query strings from a chunk dict for Qdrant payload / hybrid search.
+
+    Prefer ``anchor_queries`` when present. Fall back to ``synthetic_queries`` entries
+    whose ``typology`` is ``anchor`` (legacy enriched-chunk shape).
+    """
+    anchors = _normalize_anchor_query_strings(chunk.get("anchor_queries"))
+    if anchors:
+        return anchors
+    for item in chunk.get("synthetic_queries") or []:
+        if not isinstance(item, dict):
+            continue
+        if str(item.get("typology", "")).lower() != "anchor":
+            continue
+        text = str(item.get("text", "")).strip()
+        if text:
+            anchors.append(text)
+    return _normalize_anchor_query_strings(anchors)
+
+
+def payload_has_anchor_queries(payload: dict[str, Any]) -> bool:
+    """True when a Qdrant payload carries at least one non-empty anchor query."""
+    return bool(extract_anchor_queries_from_payload(payload))
+
+
+def extract_anchor_queries_from_payload(payload: dict[str, Any]) -> list[str]:
+    """Read anchor queries from a stored Qdrant payload (same rules as chunk dicts)."""
+    return extract_anchor_queries_from_chunk(payload)
+
+
+def _anchor_query_text(chunk: dict[str, Any]) -> str:
+    """Join the chunk's anchor queries into a single embedding-ready string.
+
+    Returns an empty string when the chunk has no usable anchor queries so
+    callers can detect and skip those chunks for ``queries_only`` indexing.
+    """
+    pieces = extract_anchor_queries_from_chunk(chunk)
+    return "\n".join(pieces)
+
+
 # ---------------------------------------------------------------------------
 # Public API
 # ---------------------------------------------------------------------------
@@ -178,6 +276,7 @@ def index_chunks_to_qdrant(
     batch_size: int = BATCH_UPSERT_SIZE,
     recreate: bool = True,
     client: Optional[QdrantClient] = None,
+    vector_source: str = VECTOR_SOURCE_TEXT,
 ) -> int:
     """Embed and upsert *chunks* into Qdrant collection ``collection_name``.
 
@@ -206,7 +305,20 @@ def index_chunks_to_qdrant(
         Re-use an existing connection. Local on-disk Qdrant only allows
         one client per process at a time, so the orchestrator passes a
         shared client when indexing multiple collections back-to-back.
+    vector_source : str
+        Which chunk field provides the dense embedding. ``"text"`` (the
+        default) embeds ``chunk["text"]`` exactly like before.
+        ``"anchor_queries"`` joins ``chunk["anchor_queries"]`` and embeds
+        that instead; chunks with no usable anchor queries are skipped
+        with a logged warning. The chunk body is still kept in the
+        payload so downstream code can render it.
     """
+    if vector_source not in SUPPORTED_VECTOR_SOURCES:
+        raise ValueError(
+            f"Unsupported vector_source {vector_source!r}; "
+            f"expected one of {SUPPORTED_VECTOR_SOURCES}.",
+        )
+
     if not chunks:
         logger.warning(
             "index_chunks_to_qdrant: empty chunk list for collection %r; skipping.",
@@ -221,20 +333,64 @@ def index_chunks_to_qdrant(
     if embedding_model is None:
         embedding_model = SentenceTransformer(EMBEDDING_MODEL_NAME)
 
+    # Resolve which chunks (and which texts) actually get embedded. For the
+    # default ``text`` source this is the identity transform; for
+    # ``anchor_queries`` it filters chunks lacking generated queries.
+    indexable_chunks: list[dict[str, Any]] = []
+    embedding_texts: list[str] = []
+    skipped_no_anchors = 0
+    for chunk in chunks:
+        if vector_source == VECTOR_SOURCE_TEXT:
+            body = str(chunk.get("text", ""))
+            if not body.strip():
+                continue
+            indexable_chunks.append(chunk)
+            embedding_texts.append(body)
+        else:
+            aq_text = _anchor_query_text(chunk)
+            if not aq_text:
+                skipped_no_anchors += 1
+                continue
+            indexable_chunks.append(chunk)
+            embedding_texts.append(aq_text)
+
+    if vector_source == VECTOR_SOURCE_ANCHOR_QUERIES:
+        logger.info(
+            "queries_only indexing for %r: %d chunks with anchor queries, "
+            "%d skipped (no anchor queries).",
+            collection_name,
+            len(indexable_chunks),
+            skipped_no_anchors,
+        )
+
+    if not indexable_chunks:
+        logger.warning(
+            "index_chunks_to_qdrant: no chunks left to index for collection %r "
+            "(vector_source=%s). Collection will be created empty.",
+            collection_name,
+            vector_source,
+        )
+
+    vector_params = VectorParams(
+        size=EMBEDDING_DIM,
+        distance=Distance.COSINE,
+    )
+
     try:
         existing = {c.name for c in client.get_collections().collections}
         if recreate and collection_name in existing:
-            client.delete_collection(collection_name)
-            existing.discard(collection_name)
-            logger.info("Dropped existing collection %r", collection_name)
-
-        if collection_name not in existing:
+            # Local Qdrant on Windows can leave orphaned SQLite rows after
+            # delete_collection/recreate_collection; wiping points first is reliable.
+            _wipe_collection_points(client, collection_name)
+            client.recreate_collection(
+                collection_name=collection_name,
+                vectors_config=vector_params,
+            )
+            logger.info("Recreated collection %r (dim=%d, cosine)", collection_name, EMBEDDING_DIM)
+        elif collection_name not in existing:
             client.create_collection(
                 collection_name=collection_name,
-                vectors_config=VectorParams(
-                    size=EMBEDDING_DIM,
-                    distance=Distance.COSINE,
-                ),
+                vectors_config=vector_params,
             )
             logger.info(
                 "Created collection %r (dim=%d, cosine)",
@@ -247,24 +403,28 @@ def index_chunks_to_qdrant(
             client, collection_name, _has_full_text_fields(with_payload_fields),
         )
 
-        # Dense vectors from chunk body only.
-        texts: list[str] = [str(c["text"]) for c in chunks]
+        if not indexable_chunks:
+            return 0
+
         logger.info(
-            "Embedding %d chunks for %r (batch_size=32)",
-            len(texts),
+            "Embedding %d chunks for %r (vector_source=%s, batch_size=32)",
+            len(embedding_texts),
             collection_name,
+            vector_source,
         )
         vectors: np.ndarray = embedding_model.encode(
-            texts,
+            embedding_texts,
             batch_size=32,
             show_progress_bar=True,
             convert_to_numpy=True,
         )
 
         points: list[PointStruct] = []
-        for i, chunk in enumerate(chunks):
+        for i, chunk in enumerate(indexable_chunks):
             point_id = str(uuid.uuid5(uuid.NAMESPACE_URL, str(chunk["chunk_id"])))
             payload = _build_payload(chunk, with_payload_fields)
+            # Record provenance of the dense vector for debugging.
+            payload["vector_source"] = vector_source
             points.append(
                 PointStruct(
                     id=point_id,
@@ -284,13 +444,63 @@ def index_chunks_to_qdrant(
                 len(points),
                 collection_name,
             )
-        logger.info(
-            "Indexing complete: %d points in collection %r", total, collection_name,
+        anchored_points = sum(
+            1 for pt in points if payload_has_anchor_queries(pt.payload or {})
         )
+        try:
+            stored_count = int(
+                client.get_collection(collection_name).points_count or 0
+            )
+        except Exception:
+            stored_count = total
+        logger.info(
+            "Indexing complete: %d points upserted into %r (%d payloads with "
+            "non-empty anchor_queries; collection points_count=%d)",
+            total,
+            collection_name,
+            anchored_points,
+            stored_count,
+        )
+        if stored_count != total:
+            logger.warning(
+                "Collection %r points_count=%d but this run upserted %d points. "
+                "Stale points may remain — re-run indexing with recreate=True or "
+                "delete the collection manually.",
+                collection_name,
+                stored_count,
+                total,
+            )
+        if (
+            vector_source == VECTOR_SOURCE_TEXT
+            and anchored_points == 0
+            and any(extract_anchor_queries_from_chunk(c) for c in chunks)
+        ):
+            logger.warning(
+                "Collection %r: input chunks carry anchor_queries but none were "
+                "written to the payload — check with_payload_fields and chunk shape.",
+                collection_name,
+            )
         return total
     finally:
         if owns_client:
             client.close()
+
+
+def _wipe_collection_points(client: QdrantClient, collection_name: str) -> None:
+    """Remove every point from a collection (Windows-safe alternative to delete_collection)."""
+    try:
+        client.delete(
+            collection_name=collection_name,
+            points_selector=FilterSelector(filter=Filter()),
+        )
+        logger.info("Wiped all points from collection %r", collection_name)
+    except Exception as exc:
+        logger.warning(
+            "Filter-based wipe failed for %r (%s); falling back to delete_collection.",
+            collection_name,
+            exc,
+        )
+        client.delete_collection(collection_name)
 
 
 def _ensure_full_text_indexes(
@@ -354,6 +564,7 @@ def index_chunks_from_file(
     batch_size: int = BATCH_UPSERT_SIZE,
     recreate: bool = True,
     client: Optional[QdrantClient] = None,
+    vector_source: str = VECTOR_SOURCE_TEXT,
 ) -> int:
     """Wrapper that loads chunks from JSON and forwards to ``index_chunks_to_qdrant``."""
     chunks = load_chunks_json(chunks_path)
@@ -366,6 +577,7 @@ def index_chunks_from_file(
         batch_size=batch_size,
         recreate=recreate,
         client=client,
+        vector_source=vector_source,
     )
 
 
@@ -412,6 +624,17 @@ def main() -> None:
         action="store_true",
         help="Do NOT drop the collection before ingesting (default: drop)",
     )
+    parser.add_argument(
+        "--vector-source",
+        choices=SUPPORTED_VECTOR_SOURCES,
+        default=VECTOR_SOURCE_TEXT,
+        help=(
+            "Which chunk field provides the dense embedding. "
+            f"'{VECTOR_SOURCE_TEXT}' (default) embeds chunk['text']; "
+            f"'{VECTOR_SOURCE_ANCHOR_QUERIES}' embeds the joined anchor "
+            "queries and skips chunks that have none."
+        ),
+    )
 
     args = parser.parse_args()
     count = index_chunks_from_file(
@@ -420,6 +643,7 @@ def main() -> None:
         with_payload_fields=args.with_payload,
         db_path=args.db_path,
         recreate=not args.no_recreate,
+        vector_source=args.vector_source,
     )
     print(f"Indexed {count} chunks into collection '{args.collection}'.")
 

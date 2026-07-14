@@ -1,0 +1,142 @@
+{
+  "metadata": {
+    "dataset": "fiqa",
+    "methods": ["fixed_token", "llm_boundary", "semantic_gmm", "semantic_gmm_forced"],
+    "mode": "all",
+    "top_k": 3
+  },
+  "cells": [
+    {
+      "collection": "fiqa_fixed_token",
+      "mode": "dense_only",
+      "summary_metrics": {
+        "total_claims": 95,
+        "hits": 80,
+        "hit_at_k": 0.842,
+        "mrr": 0.8,
+        "precision_at_k": 0.305
+      }
+    },
+    {
+      "collection": "fiqa_fixed_token",
+      "mode": "hybrid",
+      "summary_metrics": {
+        "total_claims": 95,
+        "hits": 66,
+        "hit_at_k": 0.695,
+        "mrr": 0.596,
+        "precision_at_k": 0.246
+      }
+    },
+    {
+      "collection": "fiqa_fixed_token",
+      "mode": "queries_only",
+      "summary_metrics": {
+        "total_claims": 95,
+        "hits": 11,
+        "hit_at_k": 0.116,
+        "mrr": 0.074,
+        "precision_at_k": 0.039
+      }
+    },
+    {
+      "collection": "fiqa_llm_chunks",
+      "mode": "dense_only",
+      "summary_metrics": {
+        "total_claims": 95,
+        "hits": 77,
+        "hit_at_k": 0.811,
+        "mrr": 0.742,
+        "precision_at_k": 0.516
+      }
+    },
+    {
+      "collection": "fiqa_llm_chunks",
+      "mode": "hybrid",
+      "summary_metrics": {
+        "total_claims": 95,
+        "hits": 74,
+        "hit_at_k": 0.779,
+        "mrr": 0.661,
+        "precision_at_k": 0.456
+      }
+    },
+    {
+      "collection": "fiqa_llm_chunks",
+      "mode": "queries_only",
+      "summary_metrics": {
+        "total_claims": 95,
+        "hits": 11,
+        "hit_at_k": 0.116,
+        "mrr": 0.086,
+        "precision_at_k": 0.053
+      }
+    },
+    {
+      "collection": "fiqa_enriched_chunks",
+      "mode": "dense_only",
+      "summary_metrics": {
+        "total_claims": 95,
+        "hits": 75,
+        "hit_at_k": 0.789,
+        "mrr": 0.716,
+        "precision_at_k": 0.474
+      }
+    },
+    {
+      "collection": "fiqa_enriched_chunks",
+      "mode": "hybrid",
+      "summary_metrics": {
+        "total_claims": 95,
+        "hits": 70,
+        "hit_at_k": 0.737,
+        "mrr": 0.626,
+        "precision_at_k": 0.404
+      }
+    },
+    {
+      "collection": "fiqa_enriched_chunks",
+      "mode": "queries_only",
+      "summary_metrics": {
+        "total_claims": 95,
+        "hits": 13,
+        "hit_at_k": 0.137,
+        "mrr": 0.109,
+        "precision_at_k": 0.067
+      }
+    },
+    {
+      "collection": "fiqa_enriched_chunks_forced",
+      "mode": "dense_only",
+      "summary_metrics": {
+        "total_claims": 95,
+        "hits": 75,
+        "hit_at_k": 0.789,
+        "mrr": 0.716,
+        "precision_at_k": 0.474
+      }
+    },
+    {
+      "collection": "fiqa_enriched_chunks_forced",
+      "mode": "hybrid",
+      "summary_metrics": {
+        "total_claims": 95,
+        "hits": 68,
+        "hit_at_k": 0.716,
+        "mrr": 0.612,
+        "precision_at_k": 0.4
+      }
+    },
+    {
+      "collection": "fiqa_enriched_chunks_forced",
+      "mode": "queries_only",
+      "summary_metrics": {
+        "total_claims": 95,
+        "hits": 5,
+        "hit_at_k": 0.053,
+        "mrr": 0.035,
+        "precision_at_k": 0.025
+      }
+    }
+  ]
+}

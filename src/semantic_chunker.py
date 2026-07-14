@@ -63,46 +63,17 @@ def _count_tokens(text: str) -> int:
 
 
 def _get_evidence_doc_ids(dataset_name: str) -> set[str]:
-    """Collect doc_ids that have positive relevance in the test qrels."""
-    canonical_name = dataset_name.split("/")[-1]
-    dataset = ir_datasets.load(f"beir/{canonical_name}/test")
-    evidence_ids: set[str] = set()
-    for qrel in dataset.qrels_iter():
-        if qrel.relevance > 0:
-            evidence_ids.add(qrel.doc_id)
-    return evidence_ids
+    """Collect doc_ids that have positive relevance in the evaluation qrels."""
+    from dataset_loader import get_evidence_doc_ids
+
+    return get_evidence_doc_ids(dataset_name)
 
 
 def load_corpus(dataset_name: str, limit: int | None = DOCUMENT_LIMIT) -> list[dict[str, Any]]:
-    """Load corpus filtered to documents with evidence in the golden qrels.
+    """Load corpus filtered to documents with evidence in the golden qrels."""
+    from dataset_loader import load_corpus as _load_corpus_unified
 
-    If *limit* is ``None``, every matching corpus document is loaded (no early stop).
-    """
-    lim_desc = "all" if limit is None else str(limit)
-    logger.info("Loading corpus: %s (evidence-filtered, limit=%s)", dataset_name, lim_desc)
-
-    evidence_doc_ids = _get_evidence_doc_ids(dataset_name)
-    logger.info("Found %d unique doc_ids with evidence in qrels", len(evidence_doc_ids))
-
-    canonical_name = dataset_name.split("/")[-1]
-    corpus_dataset = ir_datasets.load(f"beir/{canonical_name}/test")
-
-    documents: list[dict[str, Any]] = []
-    for doc in corpus_dataset.docs_iter():
-        if doc.doc_id not in evidence_doc_ids:
-            continue
-        documents.append(
-            {
-                "doc_id": doc.doc_id,
-                "title": getattr(doc, "title", ""),
-                "text": doc.text,
-            }
-        )
-        if limit is not None and len(documents) >= limit:
-            break
-
-    logger.info("Loaded %d documents from %s (filtered by evidence)", len(documents), dataset_name)
-    return documents
+    return _load_corpus_unified(dataset_name, limit=limit)
 
 
 def split_document_into_sentences(doc: dict[str, Any]) -> list[str]:

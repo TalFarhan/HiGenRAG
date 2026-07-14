@@ -1,16 +1,17 @@
 """
-RAG Ablation Orchestrator – run the full 4x2 comparison pipeline end-to-end.
+RAG Ablation Orchestrator – run the full 3x3 comparison pipeline end-to-end.
 
 This script chains all stages of the ablation study so that one command
 produces:
 
-1. Raw chunks for each of the four chunking methods (Method 1: char-split,
-   Method A: sentence-window, Method B: LLM-boundary, Method C: semantic-GMM).
+1. Raw chunks for each chunking method (fixed_token, llm_boundary, semantic_gmm;
+   semantic_gmm_forced and semantic_gmm_multi share semantic_gmm raw chunks).
 2. Enriched chunks (topic_id, keywords, anchor_queries) for each method by
-   running :func:`enrichment_layer.enrich_chunk_set`.
-3. One Qdrant collection per method with the enriched payload.
-4. The 4x2 evaluation matrix (dense_only x hybrid) saved as
-   ``output/comparison_report.{json,md}``.
+   running :func:`enrichment_layer.enrich_chunk_set` (selective vs forced anchor
+   association for the two semantic GMM variants).
+3. One Qdrant collection per method with the enriched payload (plus queries_only siblings).
+4. The evaluation matrix (dense_only / hybrid / queries_only) saved as
+   ``output/<dataset>/comparison_report.{json,md}``.
 
 Each stage can be skipped with the corresponding ``--skip-*`` flag so a
 re-run can pick up where the previous one left off. Skipping a stage
@@ -53,11 +54,10 @@ from semantic_chunker import (
     load_corpus,
     split_document_into_sentences,
 )
-from baseline_pipeline import naive_chunk_documents
-from sentence_window_chunker import (
-    WINDOW_OVERLAP_SENTENCES,
-    WINDOW_SIZE_SENTENCES,
-    sentence_window_chunk_documents,
+from fixed_token_chunker import (
+    DEFAULT_CHUNK_SIZE,
+    DEFAULT_OVERLAP_RATIO,
+    chunk_documents_fixed_token,
 )
 from llm_chunker import (
     BOUNDARY_SIMILARITY_THRESHOLD,
@@ -80,17 +80,27 @@ from semantic_chunker import (
     form_semantic_physical_chunks,
     reduce_embeddings_for_gmm,
 )
+from dataset_paths import (
+    anchors_dir,
+    comparison_report_json,
+    comparison_report_md,
+    enriched_chunks_dir,
+    method_collections,
+    qdrant_db_path,
+    raw_chunks_dir,
+)
 from enrichment_layer import EnrichmentResult, enrich_chunk_set, write_anchors_payload
 from indexer import (
     DEFAULT_PAYLOAD_FIELDS,
-    DEFAULT_QDRANT_DB_PATH,
+    VECTOR_SOURCE_ANCHOR_QUERIES,
+    VECTOR_SOURCE_TEXT,
+    extract_anchor_queries_from_chunk,
     index_chunks_to_qdrant,
 )
 from evaluation_framework import (
-    DEFAULT_COMPARISON_JSON,
-    DEFAULT_COMPARISON_MD,
-    MODE_BOTH,
+    MODE_ALL,
     SUPPORTED_MODES,
+    default_queries_only_collection_name,
     run_ablation_evaluation,
     write_comparison_json,
     write_comparison_markdown,
@@ -104,43 +114,59 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 
-# Layout: ``output/ablation/{raw,enriched,anchors}/<method>.json``.
-ABLATION_DIR = Path("output") / "ablation"
-RAW_DIR = ABLATION_DIR / "raw_chunks"
-ENRICHED_DIR = ABLATION_DIR / "enriched_chunks"
-ANCHORS_DIR = ABLATION_DIR / "anchors"
+# Per-dataset layout: ``output/<dataset>/ablation/{raw,enriched,anchors}/``.
+_current_dataset: str = "scifact"
+METHODS: dict[str, dict[str, str]] = method_collections(_current_dataset)
 
 
-METHODS: dict[str, dict[str, str]] = {
-    "baseline_char": {
-        "label": "Baseline (char split)",
-        "collection": "baseline_char",
-    },
-    "sentence_window": {
-        "label": "Sentence-window",
-        "collection": "baseline_sentence_window",
-    },
-    "llm_boundary": {
-        "label": "Embedding-Semantic boundary",
-        "collection": "llm_chunks",
-    },
-    "semantic_gmm": {
-        "label": "Semantic-GMM (custom)",
-        "collection": "enriched_chunks",
-    },
-}
+def _configure_dataset(dataset_name: str) -> None:
+    """Point path helpers and the method registry at a dataset-scoped output tree."""
+    global _current_dataset, METHODS
+    _current_dataset = dataset_name
+    METHODS = method_collections(dataset_name)
 
 
 def _raw_path(method: str) -> Path:
-    return RAW_DIR / f"{method}.json"
+    return raw_chunks_dir(_current_dataset) / f"{_raw_chunk_method(method)}.json"
 
 
 def _enriched_path(method: str) -> Path:
-    return ENRICHED_DIR / f"{method}.json"
+    return enriched_chunks_dir(_current_dataset) / f"{method}.json"
 
 
 def _anchors_path(method: str) -> Path:
-    return ANCHORS_DIR / f"{method}.json"
+    return anchors_dir(_current_dataset) / f"{method}.json"
+
+
+def _raw_chunk_method(method: str) -> str:
+    """Map ablation methods that share identical chunking to one raw-chunk key."""
+    if method in (
+        "semantic_gmm_forced",
+        "semantic_gmm_multi",
+        "semantic_gmm_entities",
+    ):
+        return "semantic_gmm"
+    return method
+
+
+def _force_topic_anchors_for_method(method: str) -> bool:
+    """True when enrichment must guarantee 100% topic-id anchor coverage."""
+    return method == "semantic_gmm_forced"
+
+
+# Number of anchor queries generated per global topic. The multi-query variant
+# requests N=3 diverse styles; every other method keeps the single-query default.
+MULTI_QUERY_N = 3
+
+
+def _n_anchor_queries_for_method(method: str) -> int:
+    """Anchor queries per topic: 3 for the multi-query variant, else 1."""
+    return MULTI_QUERY_N if method == "semantic_gmm_multi" else 1
+
+
+def _anchor_strategy_for_method(method: str) -> str:
+    """Anchor generation strategy: entity-driven for the entities variant, else style."""
+    return "entities" if method == "semantic_gmm_entities" else "style"
 
 
 # ---------------------------------------------------------------------------
@@ -176,53 +202,18 @@ def _save_chunks(path: Path, chunks: list[dict[str, Any]]) -> None:
     logger.info("Saved %d chunks to %s", len(chunks), path)
 
 
-def chunk_baseline_char(
+def chunk_fixed_token(
     documents: list[dict[str, Any]],
     out_path: Path,
-    chunk_size: int = 500,
-    chunk_overlap: int = 50,
+    chunk_size: int = DEFAULT_CHUNK_SIZE,
+    overlap_ratio: float = DEFAULT_OVERLAP_RATIO,
 ) -> list[dict[str, Any]]:
-    """Method 1: fixed-size character splitter (existing baseline_pipeline).
-
-    The naive baseline emits ``{chunk_id, doc_id, text}`` records; we
-    normalise them into the canonical ``{chunk_id, doc_ids, text,
-    token_count, topic_id, keywords}`` shape before saving.
-    """
-    raw = naive_chunk_documents(documents, chunk_size=chunk_size, chunk_overlap=chunk_overlap)
-    out: list[dict[str, Any]] = []
-    for c in raw:
-        text = c["text"]
-        out.append(
-            {
-                "chunk_id": c["chunk_id"],
-                "doc_ids": [str(c["doc_id"])],
-                "text": text,
-                "token_count": _count_tokens(text),
-                "topic_id": -1,
-                "keywords": [],
-            }
-        )
-    _save_chunks(out_path, out)
-    return out
-
-
-def chunk_sentence_window(
-    documents: list[dict[str, Any]],
-    out_path: Path,
-    window_size: int = WINDOW_SIZE_SENTENCES,
-    overlap: int = WINDOW_OVERLAP_SENTENCES,
-    min_tokens: int = MIN_TOKENS,
-    max_tokens: int = MAX_TOKENS,
-) -> list[dict[str, Any]]:
-    """Method A: fixed-size sentence-window chunker."""
-    chunks = sentence_window_chunk_documents(
+    """Fixed-size token baseline (tiktoken, default 512 tokens, 10% overlap)."""
+    out = chunk_documents_fixed_token(
         documents,
-        window_size=window_size,
-        overlap=overlap,
-        min_tokens=min_tokens,
-        max_tokens=max_tokens,
+        chunk_size=chunk_size,
+        overlap_ratio=overlap_ratio,
     )
-    out = [_chunk_to_dict(c) for c in chunks]
     _save_chunks(out_path, out)
     return out
 
@@ -308,10 +299,12 @@ def chunk_semantic_gmm(
 
 
 CHUNKING_DISPATCH = {
-    "baseline_char": chunk_baseline_char,
-    "sentence_window": chunk_sentence_window,
+    "fixed_token": chunk_fixed_token,
     "llm_boundary": chunk_llm_boundary,
     "semantic_gmm": chunk_semantic_gmm,
+    "semantic_gmm_forced": chunk_semantic_gmm,
+    "semantic_gmm_multi": chunk_semantic_gmm,
+    "semantic_gmm_entities": chunk_semantic_gmm,
 }
 
 
@@ -322,23 +315,28 @@ def run_chunking_stage(
 ) -> dict[str, list[dict[str, Any]]]:
     """Produce raw chunk JSON for every requested method."""
     chunks_by_method: dict[str, list[dict[str, Any]]] = {}
-    for method in methods:
-        path = _raw_path(method)
-        logger.info("== Chunking stage: %s -> %s ==", method, path)
-        if method == "baseline_char":
-            chunks_by_method[method] = chunk_baseline_char(documents, path)
-        elif method == "sentence_window":
-            chunks_by_method[method] = chunk_sentence_window(documents, path)
-        elif method == "llm_boundary":
-            chunks_by_method[method] = chunk_llm_boundary(
+    # Deduplicate chunking work when multiple methods share the same raw chunks.
+    chunk_methods = list(dict.fromkeys(_raw_chunk_method(m) for m in methods))
+    raw_by_key: dict[str, list[dict[str, Any]]] = {}
+
+    for chunk_method in chunk_methods:
+        path = raw_chunks_dir(_current_dataset) / f"{chunk_method}.json"
+        logger.info("== Chunking stage: %s -> %s ==", chunk_method, path)
+        if chunk_method == "fixed_token":
+            raw_by_key[chunk_method] = chunk_fixed_token(documents, path)
+        elif chunk_method == "llm_boundary":
+            raw_by_key[chunk_method] = chunk_llm_boundary(
                 documents, path, embedding_model=embedding_model,
             )
-        elif method == "semantic_gmm":
-            chunks_by_method[method] = chunk_semantic_gmm(
+        elif chunk_method == "semantic_gmm":
+            raw_by_key[chunk_method] = chunk_semantic_gmm(
                 documents, path, embedding_model=embedding_model,
             )
         else:
-            raise ValueError(f"Unknown chunking method: {method!r}")
+            raise ValueError(f"Unknown chunking method: {chunk_method!r}")
+
+    for method in methods:
+        chunks_by_method[method] = raw_by_key[_raw_chunk_method(method)]
     return chunks_by_method
 
 
@@ -376,13 +374,28 @@ def run_enrichment_stage(
         embedding_model = SentenceTransformer(EMBEDDING_MODEL_NAME)
 
     for method, raw_chunks in raw_chunks_by_method.items():
-        logger.info("== Enrichment stage: %s (%d chunks) ==", method, len(raw_chunks))
+        force_topic_anchors = _force_topic_anchors_for_method(method)
+        n_anchor_queries = _n_anchor_queries_for_method(method)
+        anchor_query_strategy = _anchor_strategy_for_method(method)
+        logger.info(
+            "== Enrichment stage: %s (%d chunks, force_topic_anchors=%s, "
+            "n_anchor_queries=%d, anchor_query_strategy=%s) ==",
+            method,
+            len(raw_chunks),
+            force_topic_anchors,
+            n_anchor_queries,
+            anchor_query_strategy,
+        )
         result = enrich_chunk_set(
             raw_chunks,
             k_min=k_min,
             k_max=k_max,
             embedding_model=embedding_model,
             use_llm=use_llm,
+            dataset_name=_current_dataset,
+            force_topic_anchors=force_topic_anchors,
+            n_anchor_queries=n_anchor_queries,
+            anchor_query_strategy=anchor_query_strategy,
         )
         enriched_path = _enriched_path(method)
         anchors_path = _anchors_path(method)
@@ -442,32 +455,55 @@ def load_existing_anchors_K(methods: list[str]) -> dict[str, int]:
 
 def run_indexing_stage(
     chunks_by_method: dict[str, list[dict[str, Any]]],
-    db_path: str = DEFAULT_QDRANT_DB_PATH,
+    db_path: str,
     embedding_model: Optional[SentenceTransformer] = None,
     payload_fields: Optional[list[str]] = None,
-) -> dict[str, int]:
-    """Index every method's enriched chunks into its dedicated collection.
+    index_queries_only: bool = True,
+) -> dict[str, dict[str, int]]:
+    """Index every method's enriched chunks into its dedicated collections.
+
+    Two collections are written per method when ``index_queries_only`` is
+    True: the canonical chunk-text collection (used by ``dense_only`` and
+    ``hybrid`` modes) and the ``_queries_only`` sibling whose dense
+    vectors come from the joined anchor queries (used by the
+    ``queries_only`` mode). The sibling is skipped if no chunk in the
+    method has anchor queries.
 
     A single ``QdrantClient`` is shared across all collections because the
     local on-disk Qdrant only allows one writer per process at a time.
+    Returns a per-method dict mapping ``{collection_name: point_count}``.
     """
     if embedding_model is None:
         embedding_model = SentenceTransformer(EMBEDDING_MODEL_NAME)
     fields = payload_fields or list(DEFAULT_PAYLOAD_FIELDS)
 
     client = QdrantClient(path=db_path)
-    counts: dict[str, int] = {}
+    counts: dict[str, dict[str, int]] = {}
     try:
         for method, chunks in chunks_by_method.items():
+            # Prefer on-disk enriched artefacts so indexing stays aligned with the
+            # latest enrichment output (avoids stale in-memory dicts when stages
+            # are resumed with different --skip-* combinations).
+            enriched_path = _enriched_path(method)
+            if enriched_path.is_file():
+                with open(enriched_path, encoding="utf-8") as fh:
+                    chunks = json.load(fh)
+                logger.info(
+                    "Indexing %s from enriched file %s (%d chunks)",
+                    method,
+                    enriched_path,
+                    len(chunks),
+                )
             spec = METHODS[method]
             collection = spec["collection"]
+            method_counts: dict[str, int] = {}
             logger.info(
-                "== Indexing stage: %s -> Qdrant collection %r (%d chunks) ==",
+                "== Indexing stage (text): %s -> Qdrant collection %r (%d chunks) ==",
                 method,
                 collection,
                 len(chunks),
             )
-            n = index_chunks_to_qdrant(
+            method_counts[collection] = index_chunks_to_qdrant(
                 chunks=chunks,
                 collection_name=collection,
                 with_payload_fields=fields,
@@ -475,8 +511,45 @@ def run_indexing_stage(
                 embedding_model=embedding_model,
                 client=client,
                 recreate=True,
+                vector_source=VECTOR_SOURCE_TEXT,
             )
-            counts[method] = n
+
+            if index_queries_only:
+                qo_collection = spec.get(
+                    "queries_only_collection",
+                    default_queries_only_collection_name(collection),
+                )
+                n_with_anchors = sum(
+                    1 for c in chunks if extract_anchor_queries_from_chunk(c)
+                )
+                if n_with_anchors == 0:
+                    logger.warning(
+                        "Skipping queries_only collection for %s: no chunk in "
+                        "this method carries anchor_queries.",
+                        method,
+                    )
+                    method_counts[qo_collection] = 0
+                else:
+                    logger.info(
+                        "== Indexing stage (queries_only): %s -> Qdrant collection "
+                        "%r (%d/%d chunks have anchor queries) ==",
+                        method,
+                        qo_collection,
+                        n_with_anchors,
+                        len(chunks),
+                    )
+                    method_counts[qo_collection] = index_chunks_to_qdrant(
+                        chunks=chunks,
+                        collection_name=qo_collection,
+                        with_payload_fields=fields,
+                        db_path=db_path,
+                        embedding_model=embedding_model,
+                        client=client,
+                        recreate=True,
+                        vector_source=VECTOR_SOURCE_ANCHOR_QUERIES,
+                    )
+
+            counts[method] = method_counts
     finally:
         client.close()
     return counts
@@ -489,27 +562,37 @@ def run_indexing_stage(
 
 def run_evaluation_stage(
     methods: list[str],
-    db_path: str = DEFAULT_QDRANT_DB_PATH,
+    dataset_name: str,
+    db_path: str,
     document_limit: int | None = None,
     sample_size: int | None = None,
     top_k: int = 3,
-    mode: str = MODE_BOTH,
+    mode: str = MODE_ALL,
     random_seed: int = 42,
     rerank_model: str | None = None,
     rerank_candidates: int = 40,
 ) -> list:
-    """Run the 4x2 ablation matrix over the configured methods."""
+    """Run the ablation matrix (dense_only / hybrid / queries_only) for the methods."""
     collections = [METHODS[m]["collection"] for m in methods]
+    queries_only_map = {
+        METHODS[m]["collection"]: METHODS[m].get(
+            "queries_only_collection",
+            default_queries_only_collection_name(METHODS[m]["collection"]),
+        )
+        for m in methods
+    }
     summaries = run_ablation_evaluation(
         collections=collections,
         mode=mode,
         db_path=db_path,
+        dataset_name=dataset_name,
         document_limit=document_limit,
         sample_size=sample_size,
         top_k=top_k,
         random_seed=random_seed,
         rerank_model=rerank_model,
         rerank_candidates=rerank_candidates,
+        queries_only_collection_map=queries_only_map,
     )
     return summaries
 
@@ -584,13 +667,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(
         description=(
             "End-to-end orchestrator for the RAG ablation study: chunk -> "
-            "enrich -> index -> evaluate (4x2 matrix)."
+            "enrich -> index -> evaluate (3x3 matrix)."
         ),
     )
     parser.add_argument(
         "--dataset",
         default="scifact",
-        help="BEIR dataset (default: scifact)",
+        help="Dataset slug: BEIR name (e.g. scifact) or topiocqa (default: scifact)",
     )
     parser.add_argument(
         "--limit",
@@ -606,14 +689,19 @@ def main() -> None:
     )
     parser.add_argument(
         "--db-path",
-        default=DEFAULT_QDRANT_DB_PATH,
-        help=f"Qdrant on-disk path (default: {DEFAULT_QDRANT_DB_PATH})",
+        default=None,
+        help="Qdrant on-disk path (default: output/<dataset>/qdrant_db)",
     )
     parser.add_argument(
         "--mode",
         choices=SUPPORTED_MODES,
-        default=MODE_BOTH,
-        help=f"Evaluation mode (default: {MODE_BOTH})",
+        default=MODE_ALL,
+        help=(
+            f"Evaluation mode (default: {MODE_ALL}). 'all' runs dense_only, "
+            "hybrid, and queries_only back-to-back; 'both' runs only "
+            "dense_only and hybrid (legacy); the individual modes run a "
+            "single cell per method."
+        ),
     )
     parser.add_argument(
         "--top-k",
@@ -634,11 +722,6 @@ def main() -> None:
         help="Random seed for claim sampling (default: 42)",
     )
     parser.add_argument(
-        "--no-llm-anchors",
-        action="store_true",
-        help="Skip Groq; use deterministic mock anchor queries",
-    )
-    parser.add_argument(
         "--rerank-model",
         default=None,
         help="Optional CrossEncoder model id for hybrid mode re-ranking",
@@ -651,13 +734,13 @@ def main() -> None:
     )
     parser.add_argument(
         "--comparison-json",
-        default=DEFAULT_COMPARISON_JSON,
-        help=f"Output JSON report path (default: {DEFAULT_COMPARISON_JSON})",
+        default=None,
+        help="Output JSON report path (default: output/<dataset>/comparison_report.json)",
     )
     parser.add_argument(
         "--comparison-md",
-        default=DEFAULT_COMPARISON_MD,
-        help=f"Output Markdown report path (default: {DEFAULT_COMPARISON_MD})",
+        default=None,
+        help="Output Markdown report path (default: output/<dataset>/comparison_report.md)",
     )
 
     parser.add_argument("--skip-corpus", action="store_true",
@@ -668,11 +751,27 @@ def main() -> None:
                         help="Reuse existing enriched_chunks/<method>.json.")
     parser.add_argument("--skip-indexing", action="store_true",
                         help="Reuse existing Qdrant collections.")
+    parser.add_argument(
+        "--skip-queries-only-indexing",
+        action="store_true",
+        help=(
+            "When indexing, build only the canonical text collections and "
+            "skip the queries_only siblings (useful if you already have them)."
+        ),
+    )
     parser.add_argument("--skip-evaluation", action="store_true",
-                        help="Stop before the 4x2 evaluation stage.")
+                        help="Stop before the evaluation stage.")
 
     args = parser.parse_args()
     methods = _validate_methods(args.methods)
+    _configure_dataset(args.dataset)
+
+    if args.db_path is None:
+        args.db_path = str(qdrant_db_path(args.dataset))
+    if args.comparison_json is None:
+        args.comparison_json = str(comparison_report_json(args.dataset))
+    if args.comparison_md is None:
+        args.comparison_md = str(comparison_report_md(args.dataset))
 
     if args.skip_corpus and not args.skip_chunking:
         parser.error("--skip-corpus requires --skip-chunking")
@@ -704,7 +803,7 @@ def main() -> None:
         results_by_method = run_enrichment_stage(
             raw_chunks_by_method,
             embedding_model=_get_embedding_model(),
-            use_llm=not args.no_llm_anchors,
+            use_llm=True,
         )
         enriched_chunks_by_method = {
             m: r.chunks for m, r in results_by_method.items()
@@ -721,15 +820,17 @@ def main() -> None:
             enriched_chunks_by_method,
             db_path=args.db_path,
             embedding_model=_get_embedding_model(),
+            index_queries_only=not args.skip_queries_only_indexing,
         )
 
     # ----- Stage 5: evaluation -------------------------------------------
     if args.skip_evaluation:
-        logger.info("Skipping 4x2 evaluation per --skip-evaluation; pipeline done.")
+        logger.info("Skipping 3x3 evaluation per --skip-evaluation; pipeline done.")
         return
 
     summaries = run_evaluation_stage(
         methods=methods,
+        dataset_name=args.dataset,
         db_path=args.db_path,
         document_limit=args.limit,
         sample_size=args.sample_size,
@@ -753,7 +854,7 @@ def main() -> None:
         "rerank_candidates": args.rerank_candidates if args.rerank_model else None,
         "boundary_chunker_model": LLM_MODEL_NAME,
         "boundary_similarity_threshold": BOUNDARY_SIMILARITY_THRESHOLD,
-        "anchor_llm_model": (None if args.no_llm_anchors else ANCHOR_LLM_MODEL_NAME),
+        "anchor_llm_model": ANCHOR_LLM_MODEL_NAME,
     }
     auxiliary = build_auxiliary_stats(methods, enriched_chunks_by_method, chosen_k_by_method)
 
@@ -770,12 +871,17 @@ def main() -> None:
     print("  ABLATION COMPLETE")
     print("=" * 72)
     for s in summaries:
+        suffix = ""
+        if s.fell_back_to_dense_only:
+            suffix = "  (hybrid -> dense_only)"
+        elif s.effective_collection and s.effective_collection != s.collection:
+            suffix = f"  (search={s.effective_collection})"
         print(
-            f"  {s.collection:<28} mode={s.mode:<10} "
+            f"  {s.collection:<28} mode={s.mode:<12} "
             f"Hit@{s.top_k}={s.hit_at_k * 100:6.1f}%  "
             f"MRR={s.mrr:6.3f}  "
             f"P@{s.top_k}={s.precision_at_k * 100:6.1f}%"
-            + ("  (hybrid -> dense_only)" if s.fell_back_to_dense_only else "")
+            + suffix
         )
     print("=" * 72)
     print(f"  JSON report: {Path(args.comparison_json).resolve()}")

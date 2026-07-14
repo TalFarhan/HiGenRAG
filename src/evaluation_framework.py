@@ -1,13 +1,11 @@
 """
 Evaluation Framework – retrieval metrics (Hit@K, MRR, Precision@K)
 
-Loads SciFact claims with known ground-truth document IDs, runs each
-claim as a search query against both the baseline (naive-chunking) and
-enriched Qdrant collections. Baseline uses dense vectors only; enriched
-uses hybrid dense retrieval plus payload full-text match on generative
-anchors, fused with weighted reciprocal rank fusion (dense vs lexical).
-Reports Hit@K, MRR, and
-Precision@K alongside a causal-diagnosis example.
+Loads evaluation queries with known ground-truth document IDs (SciFact via
+ir_datasets, TopiOCQA validation via HuggingFace mteb/TopiOCQA), runs each
+query against Qdrant collections, and reports Hit@K, mean reciprocal rank
+(MRR), and Precision@K. Hybrid mode fuses dense vectors with payload
+full-text match on generative anchors via weighted reciprocal rank fusion.
 """
 
 from __future__ import annotations
@@ -29,6 +27,7 @@ from qdrant_client.models import FieldCondition, Filter, MatchText
 from sentence_transformers import CrossEncoder, SentenceTransformer
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from indexer import extract_anchor_queries_from_payload, payload_has_anchor_queries
 from semantic_chunker import EMBEDDING_MODEL_NAME
 
 logger = logging.getLogger(__name__)
@@ -48,10 +47,43 @@ TOP_K = 3
 RANDOM_SEED = 42
 RRF_K = 60
 # Weighted RRF: dense (vector) ranks vs lexical / overlap ranks.
-RRF_DENSE_WEIGHT = 0.7
-RRF_LEXICAL_WEIGHT = 0.3
+# Lexical signal is heavily down-weighted so it acts as a precise
+# tie-breaker rather than overwhelming the semantic dense signal.
+RRF_DENSE_WEIGHT = 0.85
+RRF_LEXICAL_WEIGHT = 0.15
 ENRICHED_LEXICAL_PREFETCH_MIN = 32
 ENRICHED_PREFETCH_FACTOR = 20
+# Cap OR-clause size for token-based MatchText scroll filters.
+_LEXICAL_MATCH_TOKEN_CAP = 24
+# Minimum length of a lexical match token. Tokens shorter than this are
+# dropped before building the MatchText OR-filter to suppress noise from
+# stop-word-like fragments (e.g. "is", "of", "to").
+_LEXICAL_MATCH_MIN_TOKEN_LEN = 3
+
+# Common English stopwords filtered out of the lexical OR-filter to
+# prevent "semantic pollution": these high-frequency function words match
+# almost every chunk's anchor_queries / keywords and would otherwise
+# dominate the lexical ranking with non-discriminative noise. Kept as a
+# module-level frozenset for O(1) membership tests.
+_ENGLISH_STOPWORDS: frozenset[str] = frozenset({
+    "a", "about", "above", "after", "again", "against", "all", "am", "an",
+    "and", "any", "are", "aren", "as", "at", "be", "because", "been",
+    "before", "being", "below", "between", "both", "but", "by", "can",
+    "could", "couldn", "did", "didn", "do", "does", "doesn", "doing", "don",
+    "down", "during", "each", "few", "for", "from", "further", "had", "hadn",
+    "has", "hasn", "have", "haven", "having", "he", "her", "here", "hers",
+    "herself", "him", "himself", "his", "how", "i", "if", "in", "into", "is",
+    "isn", "it", "its", "itself", "just", "ll", "me", "might", "more", "most",
+    "must", "my", "myself", "no", "nor", "not", "now", "of", "off", "on",
+    "once", "only", "or", "other", "ought", "our", "ours", "ourselves", "out",
+    "over", "own", "re", "s", "same", "shall", "shan", "she", "should",
+    "shouldn", "so", "some", "such", "t", "than", "that", "the", "their",
+    "theirs", "them", "themselves", "then", "there", "these", "they", "this",
+    "those", "through", "to", "too", "under", "until", "up", "ve", "very",
+    "was", "wasn", "we", "were", "weren", "what", "when", "where", "which",
+    "while", "who", "whom", "why", "will", "with", "won", "would", "wouldn",
+    "y", "you", "your", "yours", "yourself", "yourselves",
+})
 
 _LEX_TOKEN_RE = re.compile(r"[a-z0-9]+", re.IGNORECASE)
 _SEPARATOR = "=" * 72
@@ -81,58 +113,14 @@ class EvalResult:
 # 1. Identify indexed document IDs (evidence-filtered subset; optionally capped)
 # ---------------------------------------------------------------------------
 
-def _get_evidence_doc_ids(dataset_name: str) -> set[str]:
-    """Extract all doc_ids that have positive relevance in the test qrels.
-
-    Mirrors the identical helper used by the ingestion pipelines
-    (semantic_chunker / baseline_pipeline) so the evaluation sees the
-    exact same document universe.
-    """
-    canonical = dataset_name.split("/")[-1]
-    dataset = ir_datasets.load(f"beir/{canonical}/test")
-    evidence_ids: set[str] = set()
-    for qrel in dataset.qrels_iter():
-        if qrel.relevance > 0:
-            evidence_ids.add(qrel.doc_id)
-    return evidence_ids
-
-
 def load_indexed_doc_ids(
     dataset_name: str = DATASET_NAME,
     limit: int | None = DOCUMENT_LIMIT,
 ) -> set[str]:
-    """Return the doc_ids of the evidence-filtered corpus subset.
+    """Return the doc_ids of the evidence-filtered corpus subset."""
+    from dataset_loader import load_indexed_doc_ids as _load_indexed_doc_ids
 
-    Reproduces the same filtering logic used by the ingestion pipelines:
-      1. Collect doc_ids with positive relevance from the test qrels.
-      2. Iterate over the ir_datasets corpus and keep only documents
-         whose doc_id appears in the evidence set.
-      3. If *limit* is an int, stop once that many documents have been collected;
-         if *limit* is ``None``, include every matching document.
-    """
-    lim_desc = "all" if limit is None else str(limit)
-    logger.info(
-        "Loading evidence-filtered doc_ids from BeIR/%s corpus (limit=%s)",
-        dataset_name,
-        lim_desc,
-    )
-
-    evidence_doc_ids = _get_evidence_doc_ids(dataset_name)
-    logger.info("Found %d unique doc_ids with evidence in qrels", len(evidence_doc_ids))
-
-    canonical_name = dataset_name.split("/")[-1]
-    corpus_dataset = ir_datasets.load(f"beir/{canonical_name}/test")
-
-    doc_ids: set[str] = set()
-    for doc in corpus_dataset.docs_iter():
-        if doc.doc_id not in evidence_doc_ids:
-            continue
-        doc_ids.add(doc.doc_id)
-        if limit is not None and len(doc_ids) >= limit:
-            break
-
-    logger.info("Indexed doc_id set contains %d evidence-filtered documents", len(doc_ids))
-    return doc_ids
+    return _load_indexed_doc_ids(dataset_name, limit=limit)
 
 
 # ---------------------------------------------------------------------------
@@ -143,68 +131,17 @@ def load_claims_with_ground_truth(
     indexed_doc_ids: set[str],
     sample_size: int | None = DEFAULT_CLAIM_SAMPLE_SIZE,
     random_seed: int = RANDOM_SEED,
+    dataset_name: str = DATASET_NAME,
 ) -> list[dict]:
-    """Load SciFact test claims and keep those whose relevant doc is indexed.
+    """Load evaluation queries and keep those whose relevant doc is indexed."""
+    from dataset_loader import load_queries_with_ground_truth
 
-    Uses ``ir_datasets`` to access the official BeIR/SciFact test split
-    which provides query texts and relevance judgments (qrels).
-
-    Eligible claims are sorted by ``claim_id`` so subsampling order does not
-    depend on corpus iteration order. If *sample_size* is ``None`` or not
-    smaller than the eligible count, every eligible claim is returned.
-    Otherwise ``random.seed(random_seed)`` is applied and *sample_size*
-    claims are drawn with ``random.sample``.
-
-    Each returned dict has keys: ``claim_id``, ``text``,
-    ``ground_truth_doc_ids``.
-    """
-    canonical = DATASET_NAME.split("/")[-1]
-    logger.info("Loading %s test split via ir_datasets", canonical)
-    dataset = ir_datasets.load(f"beir/{canonical}/test")
-
-    qrels: dict[str, set[str]] = defaultdict(set)
-    for qrel in dataset.qrels_iter():
-        if qrel.relevance > 0:
-            qrels[qrel.query_id].add(qrel.doc_id)
-
-    queries = {q.query_id: q.text for q in dataset.queries_iter()}
-
-    eligible: list[dict] = []
-    for qid, text in queries.items():
-        relevant = qrels.get(qid, set())
-        overlap = relevant & indexed_doc_ids
-        if overlap:
-            eligible.append(
-                {
-                    "claim_id": qid,
-                    "text": text,
-                    "ground_truth_doc_ids": overlap,
-                }
-            )
-
-    logger.info(
-        "Found %d claims with ground-truth docs in the indexed subset", len(eligible),
+    return load_queries_with_ground_truth(
+        dataset_name,
+        indexed_doc_ids,
+        sample_size=sample_size,
+        random_seed=random_seed,
     )
-
-    eligible.sort(key=lambda row: str(row["claim_id"]))
-    n_eligible = len(eligible)
-    if sample_size is None or sample_size >= n_eligible:
-        logger.info("Evaluating all %d eligible claims", n_eligible)
-        return eligible
-
-    if sample_size < 1:
-        logger.error("sample_size must be >= 1 when limiting claims; got %s", sample_size)
-        return []
-
-    random.seed(random_seed)
-    eligible = random.sample(eligible, sample_size)
-    logger.info(
-        "Sampled %d / %d eligible claims for evaluation (seed=%d)",
-        sample_size,
-        n_eligible,
-        random_seed,
-    )
-    return eligible
 
 
 # ---------------------------------------------------------------------------
@@ -254,16 +191,44 @@ def _lexical_overlap_score(claim_text: str, payload: dict) -> int:
     claim_toks = _normalized_lex_tokens(claim_text)
     if not claim_toks:
         return 0
-    anchor = payload.get("anchor_queries") or []
-    pieces: list[str] = []
-    for a in anchor:
-        if isinstance(a, str) and a.strip():
-            pieces.append(a)
+    pieces: list[str] = list(extract_anchor_queries_from_payload(payload))
     for kw in payload.get("keywords") or []:
         if isinstance(kw, str) and kw.strip():
             pieces.append(kw)
     field_toks = _normalized_lex_tokens(" ".join(pieces))
     return len(claim_toks & field_toks)
+
+
+def _lexical_match_tokens(text: str) -> list[str]:
+    """Return lexical tokens for per-token MatchText OR filters.
+
+    Filters out English stopwords and tokens shorter than
+    ``_LEXICAL_MATCH_MIN_TOKEN_LEN`` so that only discriminative terms
+    contribute to the lexical retrieval branch. Returns an empty list
+    when nothing meaningful is left, in which case the caller must not
+    build a ``should`` clause (an empty OR-filter would match nothing).
+    """
+    meaningful = {
+        tok
+        for tok in _normalized_lex_tokens(text)
+        if len(tok) >= _LEXICAL_MATCH_MIN_TOKEN_LEN
+        and tok not in _ENGLISH_STOPWORDS
+    }
+    tokens = sorted(meaningful)
+    if len(tokens) > _LEXICAL_MATCH_TOKEN_CAP:
+        tokens = tokens[:_LEXICAL_MATCH_TOKEN_CAP]
+    return tokens
+
+
+def _build_token_lexical_filter(tokens: list[str]) -> Filter | None:
+    """Build a Qdrant filter that matches any token in anchors or keywords."""
+    if not tokens:
+        return None
+    should: list[FieldCondition] = []
+    for tok in tokens:
+        should.append(FieldCondition(key="anchor_queries", match=MatchText(text=tok)))
+        should.append(FieldCondition(key="keywords", match=MatchText(text=tok)))
+    return Filter(should=should)
 
 
 def _reciprocal_rank_fusion(
@@ -333,14 +298,21 @@ def _search_enriched(
     query: str,
     collect_limit: int = TOP_K,
     collection_name: str = ENRICHED_COLLECTION,
+    lexical_query: str | None = None,
 ) -> tuple[list[str], list[float], list[str]]:
-    """Hybrid dense + payload ``MatchText`` on anchors/keywords, fused with weighted RRF.
+    """Hybrid dense + token-based payload MatchText on anchors/keywords, fused with weighted RRF.
+
+    Dense retrieval embeds the full *query*. Lexical retrieval tokenizes
+    *lexical_query* (or *query* when omitted) and scrolls with a per-token
+    ``MatchText`` OR filter on ``anchor_queries`` and ``keywords``, then
+    re-ranks scroll hits locally via :func:`_lexical_overlap_score`.
 
     Returns fused (doc_id rows, RRF scores, chunk texts) up to *collect_limit* rows.
     Operates on any collection name; the caller is responsible for
     ensuring the collection actually carries lexical payload fields.
     """
     claim_text = query or ""
+    lexical_text = (lexical_query or claim_text).strip()
     vec = model.encode(claim_text, convert_to_numpy=True).tolist()
     fetch_limit = max(collect_limit * ENRICHED_PREFETCH_FACTOR, ENRICHED_LEXICAL_PREFETCH_MIN)
 
@@ -356,15 +328,10 @@ def _search_enriched(
         payload_by_id[str(h.id)] = dict(h.payload or {})
 
     ranked_lists: list[list[str]] = [dense_ranked]
-    match_text = claim_text.strip()
+    lexical_tokens = _lexical_match_tokens(lexical_text)
+    text_filter = _build_token_lexical_filter(lexical_tokens)
 
-    if match_text:
-        text_filter = Filter(
-            should=[
-                FieldCondition(key="anchor_queries", match=MatchText(text=match_text)),
-                FieldCondition(key="keywords", match=MatchText(text=match_text)),
-            ],
-        )
+    if text_filter is not None:
         try:
             scroll_points, _ = client.scroll(
                 collection_name=collection_name,
@@ -385,7 +352,7 @@ def _search_enriched(
         scored = sorted(
             dedup.values(),
             key=lambda r: (
-                _lexical_overlap_score(claim_text, getattr(r, "payload", None) or {}),
+                _lexical_overlap_score(lexical_text, getattr(r, "payload", None) or {}),
                 str(r.id),
             ),
             reverse=True,
@@ -578,7 +545,11 @@ def run_evaluation(
             max(rerank_candidates, top_k) if cross_encoder is not None else top_k
         )
         en_doc_ids, en_scores, en_texts = _search_enriched(
-            client, model, claim["text"], collect_limit=collect_limit,
+            client,
+            model,
+            claim["text"],
+            collect_limit=collect_limit,
+            lexical_query=claim.get("last_turn_text"),
         )
         if cross_encoder is not None:
             en_doc_ids, en_scores = _cross_encoder_rerank_top_k(
@@ -921,39 +892,92 @@ class EvaluationJsonExport:
 
 
 # ---------------------------------------------------------------------------
-# 7. Multi-collection ablation evaluation (4x2 matrix)
+# 7. Multi-collection ablation evaluation (3x3 matrix)
 # ---------------------------------------------------------------------------
 
-# Modes for the ablation matrix: dense_only ignores any payload anchors;
-# hybrid combines dense ranks with MatchText ranks on ``anchor_queries`` /
-# ``keywords``; ``both`` runs both modes back-to-back on the same collection.
+# Modes for the ablation matrix:
+# * ``dense_only``    – cosine similarity over the chunk-body vector
+#                       (ignores any payload anchors).
+# * ``hybrid``        – dense ranks fused with token-based payload ``MatchText``
+#                       ranks on ``anchor_queries`` / ``keywords`` (weighted RRF).
+# * ``queries_only``  – cosine similarity over a sibling collection whose
+#                       dense vectors were built from the joined anchor
+#                       queries instead of the chunk body. Tests whether
+#                       searching against generated anchors alone is enough
+#                       to recover the gold documents.
+# * ``both``          – legacy compound mode: dense_only + hybrid (back-compat).
+# * ``all``           – run all three real modes (dense_only + hybrid +
+#                       queries_only) back-to-back on the same collection.
 MODE_DENSE_ONLY = "dense_only"
 MODE_HYBRID = "hybrid"
+MODE_QUERIES_ONLY = "queries_only"
 MODE_BOTH = "both"
-SUPPORTED_MODES: tuple[str, ...] = (MODE_DENSE_ONLY, MODE_HYBRID, MODE_BOTH)
+MODE_ALL = "all"
+SUPPORTED_MODES: tuple[str, ...] = (
+    MODE_DENSE_ONLY,
+    MODE_HYBRID,
+    MODE_QUERIES_ONLY,
+    MODE_BOTH,
+    MODE_ALL,
+)
+# Suffix appended to a base collection name to locate its sibling
+# ``queries_only`` collection (built from anchor-query embeddings).
+QUERIES_ONLY_COLLECTION_SUFFIX = "_queries_only"
 
 DEFAULT_COMPARISON_JSON = "output/comparison_report.json"
 DEFAULT_COMPARISON_MD = "output/comparison_report.md"
 
 
+def default_queries_only_collection_name(base_collection: str) -> str:
+    """Return the conventional queries-only sibling collection name."""
+    return f"{base_collection}{QUERIES_ONLY_COLLECTION_SUFFIX}"
+
+
 def _collection_has_anchor_queries(
     client: QdrantClient,
     collection_name: str,
-    probe_limit: int = 32,
+    batch_size: int = 64,
 ) -> bool:
-    """Heuristically test whether ``anchor_queries`` exist on a collection's payload.
+    """Test whether any point in the collection has non-empty ``anchor_queries``.
 
-    Scrolls a tiny window of points and inspects their payloads. Returns
-    True as soon as one point has a non-empty ``anchor_queries`` field.
-    The hybrid path uses this probe to decide whether to silently fall
-    back to ``dense_only`` (see :func:`run_single_collection_evaluation`).
+    Scrolls the full collection in batches until a point with usable anchor text
+    is found or every point has been checked. A short first-page probe is unsafe
+    when stale points (empty ``anchor_queries``) precede freshly indexed ones in
+    scroll order — that pattern showed up on ``topiocqa_llm_chunks``.
     """
     try:
-        records, _ = client.scroll(
-            collection_name=collection_name,
-            limit=probe_limit,
-            with_payload=True,
+        info = client.get_collection(collection_name)
+        max_points = int(getattr(info, "points_count", 0) or 0)
+    except Exception as exc:
+        logger.warning(
+            "Could not read %r metadata for anchor probe (%s); assuming none.",
+            collection_name,
+            exc,
         )
+        return False
+    if max_points <= 0:
+        return False
+
+    offset = None
+    scanned = 0
+    try:
+        while scanned < max_points:
+            limit = min(batch_size, max_points - scanned)
+            records, offset = client.scroll(
+                collection_name=collection_name,
+                limit=limit,
+                offset=offset,
+                with_payload=True,
+            )
+            if not records:
+                return False
+            for rec in records:
+                payload = getattr(rec, "payload", None) or {}
+                if payload_has_anchor_queries(payload):
+                    return True
+            scanned += len(records)
+            if offset is None:
+                return False
     except Exception as exc:
         logger.warning(
             "Could not probe %r for anchor_queries (%s); assuming none.",
@@ -961,21 +985,19 @@ def _collection_has_anchor_queries(
             exc,
         )
         return False
-    for rec in records:
-        payload = getattr(rec, "payload", None) or {}
-        value = payload.get("anchor_queries")
-        if isinstance(value, list) and any(
-            isinstance(v, str) and v.strip() for v in value
-        ):
-            return True
-        if isinstance(value, str) and value.strip():
-            return True
     return False
 
 
 @dataclass
 class CollectionEvalSummary:
-    """Aggregated metrics for one (collection, mode) cell of the ablation matrix."""
+    """Aggregated metrics for one (collection, mode) cell of the ablation matrix.
+
+    ``collection`` always refers to the *base* method collection so the
+    matrix groups every mode under the same row in the report.
+    ``effective_collection`` records which Qdrant collection was actually
+    queried -- it equals ``collection`` for ``dense_only`` and ``hybrid``
+    but switches to the queries-only sibling for ``queries_only``.
+    """
 
     collection: str
     mode: str
@@ -988,6 +1010,7 @@ class CollectionEvalSummary:
     precision_at_k: float
     top_k: int
     detailed_results: list[dict]
+    effective_collection: str = ""
 
 
 def _run_collection_search(
@@ -999,9 +1022,16 @@ def _run_collection_search(
     top_k: int,
     rerank_candidates: int,
     cross_encoder: CrossEncoder | None,
+    lexical_query: str | None = None,
 ) -> tuple[list[str], list[float]]:
-    """Dispatch one claim to the right search function based on the mode."""
-    if effective_mode == MODE_DENSE_ONLY:
+    """Dispatch one claim to the right search function based on the mode.
+
+    ``queries_only`` is dense-only retrieval, but it runs against the
+    queries-only sibling collection (whose vectors were built from the
+    joined anchor queries). The caller is responsible for passing that
+    sibling collection name in ``collection_name``.
+    """
+    if effective_mode in (MODE_DENSE_ONLY, MODE_QUERIES_ONLY):
         doc_ids, scores = _search_baseline(
             client, model, claim_text, top_k=top_k, collection_name=collection_name,
         )
@@ -1015,6 +1045,7 @@ def _run_collection_search(
         claim_text,
         collect_limit=collect_limit,
         collection_name=collection_name,
+        lexical_query=lexical_query,
     )
     if cross_encoder is not None:
         doc_ids, scores = _cross_encoder_rerank_top_k(
@@ -1035,8 +1066,15 @@ def run_single_collection_evaluation(
     top_k: int = TOP_K,
     cross_encoder: CrossEncoder | None = None,
     rerank_candidates: int = 40,
+    effective_collection_name: str | None = None,
 ) -> CollectionEvalSummary:
     """Evaluate one (collection, mode) cell of the ablation matrix.
+
+    The summary's ``collection`` always reflects the *base* method
+    collection so the report groups every mode under the same row;
+    ``effective_collection_name`` lets the caller redirect the actual
+    Qdrant query to a sibling collection (used by ``queries_only`` to
+    target the anchor-query-only index).
 
     Applies the safe-fallback rule: if ``mode == 'hybrid'`` but the
     collection does not expose any ``anchor_queries`` payload, the
@@ -1044,20 +1082,23 @@ def run_single_collection_evaluation(
     crashing. The ``fell_back_to_dense_only`` flag in the summary
     records this decision for the final report.
     """
-    if mode not in (MODE_DENSE_ONLY, MODE_HYBRID):
+    if mode not in (MODE_DENSE_ONLY, MODE_HYBRID, MODE_QUERIES_ONLY):
         raise ValueError(
-            f"Unsupported single-cell mode: {mode!r}; use 'dense_only' or 'hybrid'."
+            f"Unsupported single-cell mode: {mode!r}; "
+            "use 'dense_only', 'hybrid', or 'queries_only'.",
         )
+
+    target_collection = effective_collection_name or collection_name
 
     effective_mode = mode
     fell_back = False
     if mode == MODE_HYBRID and not _collection_has_anchor_queries(
-        client, collection_name,
+        client, target_collection,
     ):
         logger.warning(
             "Collection %r has no anchor_queries payload; hybrid mode falling "
             "back to dense_only.",
-            collection_name,
+            target_collection,
         )
         effective_mode = MODE_DENSE_ONLY
         fell_back = True
@@ -1072,12 +1113,13 @@ def run_single_collection_evaluation(
         doc_ids, scores = _run_collection_search(
             client=client,
             model=model,
-            collection_name=collection_name,
+            collection_name=target_collection,
             effective_mode=effective_mode,
             claim_text=claim["text"],
             top_k=top_k,
             rerank_candidates=rerank_candidates,
             cross_encoder=cross_encoder,
+            lexical_query=claim.get("last_turn_text"),
         )
         is_hit = _check_hit(gt, doc_ids)
         if is_hit:
@@ -1100,9 +1142,10 @@ def run_single_collection_evaluation(
 
         if idx % 50 == 0 or idx == len(claims):
             logger.info(
-                "[%s | %s] evaluated %d / %d claims (hits=%d)",
+                "[%s | %s | search=%s] evaluated %d / %d claims (hits=%d)",
                 collection_name,
                 effective_mode,
+                target_collection,
                 idx,
                 len(claims),
                 hits,
@@ -1121,27 +1164,48 @@ def run_single_collection_evaluation(
         precision_at_k=(prec_sum / n) if n else 0.0,
         top_k=top_k,
         detailed_results=detailed,
+        effective_collection=target_collection,
     )
+
+
+def _resolve_modes_for_run(mode: str) -> tuple[str, ...]:
+    """Expand a compound ``--mode`` value into the actual per-cell modes."""
+    if mode == MODE_BOTH:
+        return (MODE_DENSE_ONLY, MODE_HYBRID)
+    if mode == MODE_ALL:
+        return (MODE_DENSE_ONLY, MODE_HYBRID, MODE_QUERIES_ONLY)
+    return (mode,)
 
 
 def run_ablation_evaluation(
     collections: list[str],
     mode: str = MODE_BOTH,
     db_path: str = QDRANT_DB_PATH,
+    dataset_name: str = DATASET_NAME,
     document_limit: int | None = DOCUMENT_LIMIT,
     sample_size: int | None = DEFAULT_CLAIM_SAMPLE_SIZE,
     top_k: int = TOP_K,
     random_seed: int = RANDOM_SEED,
     rerank_model: str | None = None,
     rerank_candidates: int = 40,
+    queries_only_collection_map: dict[str, str] | None = None,
 ) -> list[CollectionEvalSummary]:
-    """Run the 4x2 ablation matrix and return one summary per cell.
+    """Run the ablation matrix and return one summary per (collection, mode) cell.
 
     For ``mode == 'both'`` every collection is evaluated twice (once
-    dense_only, once hybrid). For ``mode in {'dense_only', 'hybrid'}``
-    each collection is evaluated once with the requested mode (hybrid may
-    fall back to dense_only as documented in
-    :func:`run_single_collection_evaluation`).
+    dense_only, once hybrid). For ``mode == 'all'`` it is evaluated three
+    times (dense_only, hybrid, queries_only). For
+    ``mode in {'dense_only', 'hybrid', 'queries_only'}`` each collection
+    is evaluated once with the requested mode (hybrid may fall back to
+    dense_only as documented in :func:`run_single_collection_evaluation`).
+
+    The ``queries_only`` mode searches a sibling Qdrant collection whose
+    dense vectors were built from the joined anchor queries instead of
+    the chunk body. By default that sibling is resolved as
+    ``f"{base}{QUERIES_ONLY_COLLECTION_SUFFIX}"``; an explicit
+    ``queries_only_collection_map`` overrides the default. If the sibling
+    collection is missing the queries_only cell is skipped with a clear
+    warning so the rest of the matrix still runs.
     """
     if mode not in SUPPORTED_MODES:
         raise ValueError(
@@ -1150,9 +1214,15 @@ def run_ablation_evaluation(
     if not collections:
         raise ValueError("At least one collection name must be supplied.")
 
-    indexed_doc_ids = load_indexed_doc_ids(limit=document_limit)
+    indexed_doc_ids = load_indexed_doc_ids(
+        dataset_name=dataset_name,
+        limit=document_limit,
+    )
     claims = load_claims_with_ground_truth(
-        indexed_doc_ids, sample_size=sample_size, random_seed=random_seed,
+        indexed_doc_ids,
+        sample_size=sample_size,
+        random_seed=random_seed,
+        dataset_name=dataset_name,
     )
     if not claims:
         logger.error("No eligible claims found - aborting ablation.")
@@ -1164,6 +1234,8 @@ def run_ablation_evaluation(
         logger.info("Initialising cross-encoder re-ranker: %s", rerank_model)
         cross_encoder = CrossEncoder(rerank_model)
 
+    queries_only_map = dict(queries_only_collection_map or {})
+
     client = QdrantClient(path=db_path)
     try:
         existing = _qdrant_collection_names(client)
@@ -1174,15 +1246,31 @@ def run_ablation_evaluation(
                 f"Missing Qdrant collections: {missing}. Available: {sorted(existing)}",
             )
 
-        modes_per_collection = (
-            (MODE_DENSE_ONLY, MODE_HYBRID) if mode == MODE_BOTH else (mode,)
-        )
+        modes_per_collection = _resolve_modes_for_run(mode)
 
         summaries: list[CollectionEvalSummary] = []
         for coll in collections:
             for run_mode in modes_per_collection:
+                if run_mode == MODE_QUERIES_ONLY:
+                    effective = queries_only_map.get(
+                        coll, default_queries_only_collection_name(coll),
+                    )
+                    if effective not in existing:
+                        logger.warning(
+                            "Skipping queries_only cell for %r: sibling "
+                            "collection %r is missing. Run the indexing "
+                            "stage with queries-only enabled first.",
+                            coll,
+                            effective,
+                        )
+                        continue
+                else:
+                    effective = coll
                 logger.info(
-                    "=== Ablation cell: collection=%s, mode=%s ===", coll, run_mode,
+                    "=== Ablation cell: collection=%s, mode=%s, search=%s ===",
+                    coll,
+                    run_mode,
+                    effective,
                 )
                 summary = run_single_collection_evaluation(
                     client=client,
@@ -1193,6 +1281,7 @@ def run_ablation_evaluation(
                     top_k=top_k,
                     cross_encoder=cross_encoder,
                     rerank_candidates=rerank_candidates,
+                    effective_collection_name=effective,
                 )
                 summaries.append(summary)
         return summaries
@@ -1209,6 +1298,7 @@ def _summary_to_dict(summary: CollectionEvalSummary) -> dict:
     """Serialise one cell summary including the per-claim breakdown."""
     return {
         "collection": summary.collection,
+        "effective_collection": summary.effective_collection or summary.collection,
         "mode": summary.mode,
         "requested_mode": summary.requested_mode,
         "fell_back_to_dense_only": summary.fell_back_to_dense_only,
@@ -1270,7 +1360,7 @@ def write_comparison_markdown(
     extra_metadata: dict | None = None,
     auxiliary_stats: dict[str, dict] | None = None,
 ) -> Path:
-    """Render the 4x2 ablation matrix as a Markdown report."""
+    """Render the 3x3 ablation matrix as a Markdown report."""
     out = Path(path)
     out.parent.mkdir(parents=True, exist_ok=True)
 
@@ -1290,19 +1380,26 @@ def write_comparison_markdown(
             lines.append(f"- **{key}**: {value}")
         lines.append("")
 
-    lines.append(f"## 4 x 2 metric matrix (Hit@{top_k} / MRR / P@{top_k})")
+    has_queries_only = any(s.mode == MODE_QUERIES_ONLY for s in summaries)
+
+    matrix_modes: tuple[str, ...] = (
+        (MODE_DENSE_ONLY, MODE_HYBRID, MODE_QUERIES_ONLY)
+        if has_queries_only
+        else (MODE_DENSE_ONLY, MODE_HYBRID)
+    )
+    width_label = "4 x 3" if has_queries_only else "4 x 2"
+    lines.append(f"## {width_label} metric matrix (Hit@{top_k} / MRR / P@{top_k})")
     lines.append("")
-    lines.append(
-        f"| Collection | dense_only Hit@{top_k} | dense_only MRR | dense_only P@{top_k} | "
-        f"hybrid Hit@{top_k} | hybrid MRR | hybrid P@{top_k} | hybrid fallback? |"
-    )
-    lines.append(
-        "|---|---|---|---|---|---|---|---|"
-    )
+    header_parts = ["Collection"]
+    for m in matrix_modes:
+        header_parts += [f"{m} Hit@{top_k}", f"{m} MRR", f"{m} P@{top_k}"]
+    header_parts.append("hybrid fallback?")
+    lines.append("| " + " | ".join(header_parts) + " |")
+    lines.append("|" + "|".join(["---"] * len(header_parts)) + "|")
     for coll in collections:
         row = [f"`{coll}`"]
-        for mode in (MODE_DENSE_ONLY, MODE_HYBRID):
-            s = cells.get((coll, mode))
+        for run_mode in matrix_modes:
+            s = cells.get((coll, run_mode))
             if s is None:
                 row += ["-", "-", "-"]
                 continue
@@ -1347,6 +1444,11 @@ def write_comparison_markdown(
         lines.append(f"- Hit@{s.top_k}: {_format_metric_cell(s.hit_at_k, 'pct')}")
         lines.append(f"- MRR: {_format_metric_cell(s.mrr, 'mrr')}")
         lines.append(f"- P@{s.top_k}: {_format_metric_cell(s.precision_at_k, 'pct')}")
+        if s.effective_collection and s.effective_collection != s.collection:
+            lines.append(
+                f"- Searched collection: `{s.effective_collection}` "
+                "(anchor-query vectors)"
+            )
         if s.fell_back_to_dense_only:
             lines.append("- Hybrid mode fell back to dense_only "
                          "(no anchor_queries in payload).")
@@ -1467,7 +1569,7 @@ def main() -> None:
         default=None,
         metavar="NAME",
         help=(
-            "Run the 4x2 ablation evaluator over one or more Qdrant collections. "
+            "Run the 3x3 ablation evaluator over one or more Qdrant collections. "
             "When provided, takes precedence over the legacy baseline-vs-enriched "
             "pipeline. Use --mode to control dense_only / hybrid / both."
         ),
@@ -1478,9 +1580,10 @@ def main() -> None:
         default=MODE_BOTH,
         help=(
             "Retrieval mode for the multi-collection ablation. dense_only uses "
-            "vector-only search; hybrid combines dense + lexical MatchText on "
-            "anchor_queries/keywords; 'both' runs each collection twice. "
-            "(default: both)"
+            "vector-only search; hybrid combines dense + token-based lexical "
+            "MatchText on anchor_queries/keywords; queries_only searches an anchor-query-only "
+            "sibling collection; 'both' runs dense_only+hybrid; 'all' adds "
+            "queries_only on top. (default: both)"
         ),
     )
     parser.add_argument(
@@ -1512,6 +1615,7 @@ def main() -> None:
             collections=list(args.collections),
             mode=args.mode,
             db_path=args.db_path,
+            dataset_name=DATASET_NAME,
             document_limit=doc_limit,
             sample_size=args.sample_size,
             top_k=args.top_k,

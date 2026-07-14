@@ -1,0 +1,188 @@
+{
+  "embedding_model": "sentence-transformers/all-mpnet-base-v2",
+  "k": 14,
+  "topics": [
+    {
+      "topic_id": 0,
+      "core_sentences": [
+        "Filming began in May 2016 in Dunkirk and ended that September in Los Angeles, when post-production began.",
+        "Dunkirk (2017 film)\n\nDunkirk is a 2017 war film written, directed, and produced by Christopher Nolan that depicts the Dunkirk evacuation of World War II.",
+        "The first film in the series premiered at the Odeon Leicester Square in London on 10 December 2001; the second film premiered at the Ziegfeld Theatre in New York City on 5 December 2002; the third film premiered at the Embassy Theatre in Wellington on 1 December 2003.",
+        "Dunkirk (2017 film)\n\nAfter its original release of 126 days, the film was re-released in fifty IMAX and 70 mm theatres on 1 December, expanding to 250 additional cities in January 2018.",
+        "\"Dunkirk\" was released digitally on 12 December 2017, and on 4K Ultra HD, Blu-ray, and DVD on 18 December in the United Kingdom and 19 December in the United States.",
+        "Dunkirk (2017 film)\n\nPrincipal photography commenced on 23 May 2016 in Dunkirk, planned so as to avoid Bastille Day and coincide with the dates of the real evacuation.",
+        "The films feature an ensemble cast including Elijah Wood, Ian McKellen, Liv Tyler, Viggo Mortensen, Sean Astin, Cate Blanchett, John Rhys-Davies, Christopher Lee, Billy Boyd, Dominic Monaghan, Orlando Bloom, Hugo Weaving, Andy Serkis and Sean Bean.",
+        "\"Dunkirk\" portrays the evacuation from three perspectives: land, sea, and air."
+      ]
+    },
+    {
+      "topic_id": 1,
+      "core_sentences": [
+        "Macleod at the University of Toronto, were the first to isolate insulin from dog pancreas in 1921.",
+        "Insulin\n\nInsulin was the first peptide hormone discovered.",
+        "Insulin is also the first protein to be chemically synthesised and produced by DNA recombinant technology.",
+        "By December, they had also succeeded in extracting insulin from the adult cow pancreas.",
+        "Frederick Sanger sequenced the amino acid structure in 1951, which made insulin the first protein to be fully sequenced.",
+        "Insulin\n\nBottlenecked by the time-consuming task of duct-tying dogs and waiting several weeks to extract insulin, Banting hit upon the idea of extracting insulin from the fetal calf pancreas, which had not yet developed digestive glands.",
+        "The crystal structure of insulin in the solid state was determined by Dorothy Hodgkin in 1969.",
+        "Department of Environment and Conservation (Western Australia)\n\nThe Department maintained and coordinated a range of specialist equipment and emergency response vehicles."
+      ]
+    },
+    {
+      "topic_id": 2,
+      "core_sentences": [
+        "Jack had problems with Milton Berle's unsuccessful film \"Always Leave Them Laughing\" during the peak of Berle's television popularity.",
+        "Berle's outrageous behavior on the set and the film's massive failure led to Jack banning television sets from film sets.",
+        "Controversy and criticism surrounding the show surfaced due to the fact that it failed to show much of the books' plots, character personalities, and other major and minor facts, thus disappointing many fans of the novels.",
+        "The Weinsteins suggested cutting the project to one film.",
+        "The Lord of the Rings (film series)\n\nHowever, as the scripts took shape, it became clear that the budget required would exceed Miramax's capabilities.",
+        "Warner felt that Berle was not strong enough to carry a film and that people would not pay to see the man they could see on television for free.",
+        "The first two rape storylines that would be told on the serial were controversial at the time as they reflected a more introspective and analytic storytelling style, the first time rape storylines would be addressed in this manner in the genre.",
+        "Jackson inquired whether it could be around four-hours in duration, but Miramax insisted on two hours, suggesting major cuts to the story, which Jackson refused."
+      ]
+    },
+    {
+      "topic_id": 3,
+      "core_sentences": [
+        "Mariah Carey\n\nMariah Carey (born March 27, 1969 or 1970) is an American singer-songwriter and actress.",
+        "Mariah Carey\n\nThroughout her career, Carey has earned numerous awards and honors, including the World Music Awards' Best Selling Female Artist of the Millennium, the Grammy Award for Best New Artist in 1991, and \"Billboard\"s Special Achievement Award for the Artist of the Decade during the 1990s.",
+        "Mariah Carey\n\nCarey is a philanthropist who has been involved with several charitable organizations.",
+        "In a career spanning over 20 years, Carey has sold over 200 million records worldwide, making her one of the best-selling music artists of all time.",
+        "Mariah Carey\n\nLove is the subject of the majority of Carey's lyrics, although she has written about themes such as loss, sex, race, abuse and spirituality.",
+        "Carey was ranked first in MTV and \"Blender\" magazine's 2003 countdown of the 22 Greatest Voices in Music, and was placed second in \"Cove\" magazine's list of \"The 100 Outstanding Pop Vocalists.\" Aside from her voice, she has become known for her songwriting.",
+        "Carey is ranked as the best-selling female artist of the Nielsen SoundScan era, with over 52 million copies sold.",
+        "Carey is the first artist in history to have their first five singles reach number one on the \"Billboard\" Hot 100, from \"Vision of Love\" to \"Emotions\"."
+      ]
+    },
+    {
+      "topic_id": 4,
+      "core_sentences": [
+        "In animals including humans, the profile of melatonin synthesis and secretion is affected by the variable duration of night in summer as compared to winter.",
+        "Known as \"the hormone of darkness\", the onset of melatonin at dusk promotes activity in nocturnal (night-active) animals and sleep in diurnal ones including humans.",
+        "Melatonin\n\nUntil its identification in plants in 1987, melatonin was for decades thought to be primarily an animal neurohormone.",
+        "Any positive immunological effect is thought to be the result of melatonin acting on high-affinity receptors (MT1 and MT2) expressed in immunocompetent cells.",
+        "Melatonin\n\nThe change in duration of secretion thus serves as a biological signal for the organization of daylength-dependent (photoperiodic) seasonal functions such as reproduction, behavior, coat growth, and camouflage coloring in seasonal animals.",
+        "Many animals use the variation in duration of melatonin production each day as a seasonal clock.",
+        "In many countries, melatonin is recognized as a neurohormone and it cannot be sold over-the-counter.",
+        "In preclinical studies, melatonin may enhance cytokine production, and by doing this, counteract acquired immunodeficiences."
+      ]
+    },
+    {
+      "topic_id": 5,
+      "core_sentences": [
+        "Cecily von Ziegesar\n\nIn New York City, while working at book-packaging firm Alloy Entertainment, she became inspired to create the \"Gossip Girl\" series, which presents a view of high-end teenage lifestyles.",
+        "Narrated by the unknown, omniscient blogger \"Gossip Girl\" (voiced by Kristen Bell), the series revolves around the lives of privileged upper-class adolescents living in Manhattan's Upper East Side (UES).",
+        "Cecily von Ziegesar\n\n\"Gossip Girl\" was adapted for television in 2007.",
+        "Gossip Girl\n\nShe is reunited with her frenemy Blair Waldorf (Leighton Meester) and her mother Lily (Kelly Rutherford), and she also meets Dan Humphrey (Penn Badgley)—an aspiring writer from Brooklyn who is one of Serena's main love interests throughout the show.",
+        "The books primarily focus on best friends Blair Waldorf and Serena van der Woodsen, whose experiences are among those chronicled by the eponymous gossip blogger.",
+        "The series begins with the return of Upper East Side teenage \"it girl\" Serena van der Woodsen (Blake Lively) from a mysterious absence.",
+        "The Young and the Restless\n\nCo-creators William J.",
+        "Gossip Girl\n\nGossip Girl is an American teen drama television series based on the novel series of the same name written by Cecily von Ziegesar."
+      ]
+    },
+    {
+      "topic_id": 6,
+      "core_sentences": [
+        "Catabolic reactions generate ATP, and anabolic reactions consume it.",
+        "Catabolism\n\nThere are many signals that control catabolism.",
+        "Catabolism breaks down molecules, and anabolism puts them together.",
+        "The purpose of the catabolic reactions is to provide the energy and components needed by anabolic reactions which build molecules.",
+        "ATP acts as a bridge between catabolism and anabolism.",
+        "Cortisol\n\nIn general, cortisol stimulates the synthesis of 'new' glucose from non-carbohydrate sources; this is known as gluconeogenesis, mainly in the liver, but also in the kidneys and small intestine under certain circumstances.",
+        "Endocrinologists have traditionally classified many of the hormones as anabolic or catabolic, depending on which part of metabolism they stimulate.",
+        "Last, cortisol has a permissive effect on the actions of hormones that increase glucose production, such as glucagon and adrenaline."
+      ]
+    },
+    {
+      "topic_id": 7,
+      "core_sentences": [
+        "Io (moon)\n\nIo (), or Jupiter I, is the innermost and third-largest of the four Galilean moons of the planet Jupiter.",
+        "Galileo Galilei\n\nHis contributions to observational astronomy include the telescopic confirmation of the phases of Venus, the observation of the four largest satellites of Jupiter, the observation of Saturn's rings, and the analysis of sunspots.",
+        "It was discovered in 1610 by Galileo Galilei and was named after the mythological character Io, a priestess of Hera who became one of Zeus's lovers.",
+        "They were first seen by Galileo Galilei in December 1609 or January 1610, and recognized by him as satellites of Jupiter in March 1610.",
+        "Galilean moons\n\nThe Galilean moons (or Galilean satellites) are the four largest moons of Jupiter—Io, Europa, Ganymede, and Callisto.",
+        "They were the first objects found to orbit a planet other than the Earth.",
+        "Galileo Galilei\n\nGalileo is mentioned several times in the \"opera\" section of the Queen song, \"Bohemian Rhapsody\".",
+        "This extreme geologic activity is the result of tidal heating from friction generated within Io's interior as it is pulled between Jupiter and the other Galilean moons—Europa, Ganymede and Callisto."
+      ]
+    },
+    {
+      "topic_id": 8,
+      "core_sentences": [
+        "Over 230 species of fish live in the North Sea.",
+        "Off Vancouver Island, gray whales commonly feed on mysids.",
+        "Norway lobster, deep-water prawns, and brown shrimp are all commercially fished, but other species of lobster, shrimp, oyster, mussels and clams all live in the North Sea.",
+        "When mysids are abundant gray whales are present in fairly large numbers.",
+        "The gray whale is distributed in an eastern North Pacific (North American), and an endangered western North Pacific (Asian), population.",
+        "The medieval Flemish, Basque and Norwegian whalers who were replaced in the 16th century by Dutch, English, Danes and Germans, took massive numbers of whales and dolphins and nearly depleted the right whales.",
+        "North Atlantic populations were extirpated (perhaps by whaling) on the European coast before AD 500, and on the American coast around the late 17th to early 18th centuries.",
+        "This unique feeding selection makes gray whales one of the most strongly reliant on coastal waters among baleen whales."
+      ]
+    },
+    {
+      "topic_id": 9,
+      "core_sentences": [
+        "and one of Carey's previous Christmas songs \"All I Want for Christmas Is You\", titled \"Oh Santa!",
+        "\"Oh Santa!\" was one of four original compositions by Carey to be included on the album.",
+        "The album produced three singles, including the US Adult Contemporary record-breaking song \"Oh Santa!\".",
+        "All I Want for Christmas Is You (Holiday Mashup)\", was released on December 17.",
+        "Mike Diver of the BBC wrote that \"Oh Santa!\" is a \"boisterous\" song which \"makes perfect sense\" as a lead single.",
+        "In the United States, \"Oh Santa!\" became a record-breaking entry on the \"Billboard\" Adult Contemporary songs chart.",
+        "\"Oh Santa!\" became Carey's seventh number-one hit on the chart, and her first in fifteen years since \"One Sweet Day\" (1995–96), a duet with Boyz II Men.",
+        "Other singles included \"Auld Lang Syne (The New Year's Anthem)\", a single release version of \"When Christmas Comes\" in 2011 with John Legend and the promotional \"Christmas Time Is in the Air Again\" in 2012."
+      ]
+    },
+    {
+      "topic_id": 10,
+      "core_sentences": [
+        "Merrill Jr., son of the founder of Merrill Lynch, and brother of the prominent American poet James Merrill, founded the school in 1957, locating it in Boston's Back Bay to \"restore good secondary schooling to the city.\" He encouraged Commonwealth students to be \"decent, socially responsible, generous people,\" actively engaged in public affairs.",
+        "He attended the Commonwealth School in Boston, Massachusetts.",
+        "Commonwealth School\n\nCharles E.",
+        "It had trademarked \"Commonwealth School\" in 2012.",
+        "The Springfield school is now known as Springfield Commonwealth Academy.",
+        "Patrick Amory\n\nPatrick Amory graduated from Commonwealth School in Boston, gained a bachelor's degree in history from Harvard University where he founded the Record Hospital program on radio station WHRB.",
+        "Commonwealth School\n\nIn its September, 2009 issue, \"Boston\" magazine named Commonwealth as the best private high school in eastern Massachusetts.",
+        "Commonwealth School\n\nIn June 2016, the Boston Globe reported that Commonwealth School sued Commonwealth Academy, a high school in Springfield, Massachusetts, over the use of the name \"Commonwealth\"."
+      ]
+    },
+    {
+      "topic_id": 11,
+      "core_sentences": [
+        "Hotel California\n\nThe Eagles recorded the track with Don Henley on lead vocal three different times, twice at the Record Plant in Los Angeles and finally at the Criteria Studios in Miami.",
+        "Known for innovations in the recording artists' workspace, it has produced highly influential albums, including Blondie's \"Parallel Lines\", Metallica's Load and Reload, The Eagles' \"Hotel California\", Fleetwood Mac's \"Rumours\", Eminem's \"The Marshall Mathers LP\", Guns N' Roses' \"Appetite for Destruction,\" and Kanye West's \"The College Dropout\".",
+        "It was produced by Roger Moutenot and recorded at House of David in Nashville, Tennessee.",
+        "recorded his rendition for his album, \"Private Times...and the Whole 9!\" (1990).",
+        "The song is considered the most famous recording by the band, and in 1998 its long guitar coda was voted the best guitar solo of all time by readers of \"Guitarist\".",
+        "In Miami, the band fine-tuned the instrumentation and the lyrics and recorded numerous takes.",
+        "Nancy Sinatra recorded a cover version for her 2002 album \"California Girl\", an album of songs about California.",
+        "The singer's vocals were recorded by Brian Garten at Henson Studios and Westlake Recording Studios, both located in Los Angeles, California."
+      ]
+    },
+    {
+      "topic_id": 12,
+      "core_sentences": [
+        "Television provided ABC with a weekly show, \"Warner Bros.",
+        "Warner Bros.",
+        "Warner Bros.",
+        "Warner Bros.",
+        "CBS\n\nThey installed Paley, an in-law of the Levys, as president of the network.",
+        "two years later, and eventually adopted the name of the company it had acquired to become CBS Corporation.",
+        "The Westinghouse Electric Corporation acquired the network in 1995, renaming its corporate entity CBS Broadcasting, Inc.",
+        "They promised, however, along with Time Warner and Jeffery Bewkes, that the company would continue to operate its financing, producing, marketing and distributing operations of its own films, but would do so as a part of Warner Bros."
+      ]
+    },
+    {
+      "topic_id": 13,
+      "core_sentences": [
+        "Quoll\n\nQuolls are mostly carnivorous.",
+        "Predators such as foxes and cats prey on quolls and compete with them for food.",
+        "Each species of quoll lives in distinct geographical areas.",
+        "Quoll\n\nQuolls (; genus Dasyurus) are carnivorous marsupials native to Australia and New Guinea.",
+        "The western quoll also inhabits mesic habitat, but has adapted to arid regions across inland Australia, while the northern quoll inhabits tropical habitat of high rainfall.",
+        "Quoll\n\nQuolls are indigenous to mainland Australia, New Guinea, and Tasmania.",
+        "The smaller quolls primarily eat insects, birds, frogs, lizards and fruit; the larger species eat birds, reptiles, and mammals, including echidnas and possums.",
+        "Of the six species of quoll, four are found in Australia and two in New Guinea."
+      ]
+    }
+  ]
+}

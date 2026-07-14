@@ -1,0 +1,227 @@
+{
+  "embedding_model": "sentence-transformers/all-mpnet-base-v2",
+  "k": 17,
+  "topics": [
+    {
+      "topic_id": 0,
+      "core_sentences": [
+        "His third son Arthur (1883–1939), became a soldier and businessman.",
+        "He died in 1896.",
+        "Alfred Waterhouse\n\nHis father was Alfred Waterhouse Senior (1798–1873), a cotton broker, and his mother was Mary Waterhouse, née Bevan (1805–1880), of Tottenham, both Quakers.",
+        "His eldest son Raymond, after an academic career that outstripped his father's was killed at the Somme in 1916.",
+        "His two children by Margot were Elizabeth, later Princess Antoine Bibesco (1897–1945), a writer, who also struggled with alcohol and Anthony Asquith (1902–1968), known as \"Puffin\", a film-maker, whose life was also severely affected by alcoholism.",
+        "Jacobo Árbenz\n\nHowever, he was still a figure of some note in leftist circles in the city, which partially explained the CIA's hostility.",
+        "His later life was marred by alcoholism.",
+        "He was offered the leadership of some revolutionary movements in Guatemala but refused, as he was pessimistic about the outcome."
+      ]
+    },
+    {
+      "topic_id": 1,
+      "core_sentences": [
+        "It may refer to:",
+        "Inducted members, known as \"Arrowmen\" or \"Brothers\", are organized into local youth-led lodges that harbor fellowship, promote camping, and render service to Boy Scout councils and their communities.",
+        "Order of the Arrow\n\nInfluenced by Scout camp customs, the OA uses \"safeguarded\" (privy only to members) symbols, handshakes, and private rituals to impart a sense of community.",
+        "These ceremonies are usually for recognition of leadership qualities, camping skills, and other scouting ideals as exemplified by their elected peers.",
+        "It uses imagery commonly associated with American Indian cultures for its self-invented ceremonies.",
+        "Lodges are further broken down into \"chapters\", which correspond to a district in scouting.",
+        "Members wear identifying insignia on their uniforms, most notably the OA pocket flap that represents their individual OA lodge and the OA sash worn at official OA functions.",
+        "Each lodge corresponds to a BSA council in the area."
+      ]
+    },
+    {
+      "topic_id": 2,
+      "core_sentences": [
+        "In recent decades, many more hormones with at least some catabolic effects have been discovered, including cytokines, orexin (also known as hypocretin), and melatonin.",
+        "Melatonin\n\nUntil its identification in plants in 1987, melatonin was for decades thought to be primarily an animal neurohormone.",
+        "Known as \"the hormone of darkness\", the onset of melatonin at dusk promotes activity in nocturnal (night-active) animals and sleep in diurnal ones including humans.",
+        "Melatonin\n\nThe change in duration of secretion thus serves as a biological signal for the organization of daylength-dependent (photoperiodic) seasonal functions such as reproduction, behavior, coat growth, and camouflage coloring in seasonal animals.",
+        "Melatonin\n\nWhile it is known that melatonin interacts with the immune system, the details of those interactions are unclear.",
+        "In animals including humans, the profile of melatonin synthesis and secretion is affected by the variable duration of night in summer as compared to winter.",
+        "Any positive immunological effect is thought to be the result of melatonin acting on high-affinity receptors (MT1 and MT2) expressed in immunocompetent cells.",
+        "Many animals use the variation in duration of melatonin production each day as a seasonal clock."
+      ]
+    },
+    {
+      "topic_id": 3,
+      "core_sentences": [
+        "Snow White and the Seven Dwarfs (1937 film)\n\nSnow White's Scary Adventures is a popular theme park ride at Disneyland (an opening day attraction dating from 1955), Tokyo Disneyland, and Disneyland Paris.",
+        "Based on the 1812 German fairy tale by the Brothers Grimm, it is the first full-length cel animated feature film and the earliest Disney animated feature film.",
+        "Snow White and the Seven Dwarfs (1937 film)\n\nSnow White is a lonely princess living with her stepmother, a vain Queen.",
+        "Snow White and the Seven Dwarfs (1937 film)\n\nSnow White and the Seven Dwarfs is a 1937 American animated musical fantasy film produced by Walt Disney Productions and originally released by RKO Radio Pictures.",
+        "Walt Disney came up with the concept of Disneyland after visiting various amusement parks with his daughters in the 1930s and 1940s.",
+        "It was the first Disney theme park.",
+        "Walt Disney\n\nDisney also oversaw aspects of the full-length features \"Lady and the Tramp\" (the first animated film in CinemaScope) in 1955, \"Sleeping Beauty\" (the first animated film in Technirama 70 mm film) in 1959, \"One Hundred and One Dalmatians\" (the first animated feature film to use Xerox cels) in 1961, and \"The Sword in the Stone\" in 1963.",
+        "Directed by Wolfgang Reitherman, it was the last film to be produced by Walt Disney, who died during its production."
+      ]
+    },
+    {
+      "topic_id": 4,
+      "core_sentences": [
+        "The album produced three singles, including the US Adult Contemporary record-breaking song \"Oh Santa!\".",
+        "It was also performed during Michael's Bad World Tour and Dangerous World Tour.",
+        "It also reached number two on \"Billboard\" Adult Contemporary chart.",
+        "Mariah Carey's version is a new arrangement that uses some of the original lyrics by Burns, and was composed by Carey with Randy Jackson and Johnny \"Sev\" Severin.",
+        "Mike Diver of the BBC wrote that Carey shows restraint for the most part of the album, but \"Auld Lang Syne (The New Year's Anthem)\" as the final track is \"slathered in cheesy beats\".",
+        "Carey is the first artist in history to have their first five singles reach number one on the \"Billboard\" Hot 100, from \"Vision of Love\" to \"Emotions\".",
+        "\"Oh Santa!\" was one of four original compositions by Carey to be included on the album.",
+        "and one of Carey's previous Christmas songs \"All I Want for Christmas Is You\", titled \"Oh Santa!"
+      ]
+    },
+    {
+      "topic_id": 5,
+      "core_sentences": [
+        "Toronto\n\nThe Royal Ontario Museum is a museum of world culture and natural history.",
+        "Dedicated to the history of ice hockey, it holds exhibits about players, teams, National Hockey League (NHL) records, memorabilia and NHL trophies, including the Stanley Cup.",
+        "Hockey Hall of Fame\n\nThe Hockey Hall of Fame () is a museum and hall of fame located in Toronto, Ontario, Canada.",
+        "Hockey Hall of Fame\n\nThe Hockey Hall of Fame has 15 exhibit areas covering .",
+        "The hall was relocated in 1993, and is now in Downtown Toronto, inside Brookfield Place, and a historic Bank of Montreal building.",
+        "Hockey Hall of Fame\n\nIts first permanent building opened at Exhibition Place in 1961.",
+        "The city also hosts the Ontario Science Centre, the Bata Shoe Museum, and Textile Museum of Canada.",
+        "The Art Gallery of Ontario contains a large collection of Canadian, European, African and contemporary artwork, and also plays host to exhibits from museums and galleries all over the world."
+      ]
+    },
+    {
+      "topic_id": 6,
+      "core_sentences": [
+        "H.",
+        "H.",
+        "H.",
+        "H.",
+        "H.",
+        "H.",
+        "H.",
+        "H."
+      ]
+    },
+    {
+      "topic_id": 7,
+      "core_sentences": [
+        "History of Sesame Street\n\nDuring the production of \"Sesame Street's\" first season, producers created five one-hour episodes to test the show's appeal to children and examine their comprehension of the material.",
+        "Initial responses to the show included adulatory reviews, some controversy and high ratings.",
+        "\"Sesame Street\"s format remained intact until the 2000s, when the changing audience required that producers move to a more narrative format.",
+        "Featuring Jim Henson's Muppets, animation, live shorts, humor and celebrity appearances, it was the first television program of its kind to base its content and production values on laboratory and formative research, and the first to include a curriculum \"detailed or stated in terms of measurable outcomes\".",
+        "It aired on NBC from March 24, 2005, to May 16, 2013, lasting a total of nine seasons.",
+        "Starting in 2014, during the show's 45th season, the producers introduced a half-hour version of the program.",
+        "Presents.\" The show featured rotating shows based on three film successes, \"Kings Row\", \"Casablanca\" and \"Cheyenne\", followed by a promotion for a new film.",
+        "In 2006, ten internet-exclusive webisodes featuring some of the characters on \"The Office\" aired on NBC.com."
+      ]
+    },
+    {
+      "topic_id": 8,
+      "core_sentences": [
+        "The script was written by Robert Wright Campbell, who worked with Corman on several more occasions.",
+        "Written by Steve Carell, who also acts in the show as Michael Scott, and directed by Ken Kwapis, the episode originally aired in the United States on May 11, 2006 on NBC.",
+        "He eventually became a life member of The Actors Studio.",
+        "The writing team also included Louis C.K, Charlie Kaufman, Jon Glaser, Dino Stamatopoulos, Spike Feresten, and Robert Carlock.",
+        "Ford) in his first credited film role.",
+        "David Hand was the supervising director, while William Cottrell, Wilfred Jackson, Larry Morey, Perce Pearce, and Ben Sharpsteen directed the film's individual sequences.",
+        "Eric Braeden\n\nBraeden accumulated many TV and film credits during his first two decades in America, and guest starred in 120 roles.",
+        "The episode guest stars Nancy Carell as Carol Stills and Melora Hardin as Jan Levinson."
+      ]
+    },
+    {
+      "topic_id": 9,
+      "core_sentences": [
+        "Seamount\n\nSeamounts can be found in every ocean basin in the world, distributed extremely widely both in space and in age.",
+        "Seamounts provide habitats and spawning grounds for these larger animals, including numerous fish.",
+        "There are also several sub-classes of seamounts.",
+        "Seamount\n\nThe effect that seamounts have on fish populations has not gone unnoticed by the commercial fishing industry.",
+        "Seamount\n\nSeamounts are exceptionally important to their biome ecologically, but their role in their environment is poorly understood.",
+        "Sperm whale\n\nSperm whales usually dive between , and sometimes , in search of food.",
+        "Crustaceans are also commonly found throughout the sea.",
+        "Seamount\n\nSome seamounts have not been mapped and thus pose a navigational danger."
+      ]
+    },
+    {
+      "topic_id": 10,
+      "core_sentences": [
+        "Thorax\n\nThe thorax or chest is a part of the anatomy of humans, mammals, other tetrapod animals located between the neck and the abdomen.",
+        "Thorax\n\nIn mammals, the thorax is the region of the body formed by the sternum, the thoracic vertebrae, and the ribs.",
+        "In insects, crustaceans, and the extinct trilobites, the thorax is one of the three main divisions of the creature's body, each of which is in turn composed of multiple segments.",
+        "Thorax\n\nInjury to the chest (also referred to as chest trauma, thoracic injury, or thoracic trauma) results in up to ¼ of all deaths due to trauma in the United States.",
+        "Thorax\n\nThe word thorax comes from the Greek θώραξ \"thorax\" \"breastplate, cuirass, corslet\" via .",
+        "The human thorax includes the thoracic cavity and the thoracic wall.",
+        "Thorax\n\nIn insects, crustaceans, and the extinct trilobites, the thorax is one of the three main divisions of the creature's body, each of which is in turn composed of multiple segments.",
+        "Thorax\n\nIn humans and other hominids, the thorax is the chest region of the body between the neck and the abdomen, along with its internal organs and other contents."
+      ]
+    },
+    {
+      "topic_id": 11,
+      "core_sentences": [
+        "In 1925, Arsenal successfully tempted Chapman to join them, and he led the club to its first ever silverware by winning one FA Cup and two First Division titles.",
+        "Arsenal was the first club from the South of England to join The Football League, in 1893, and they reached the First Division in 1904.",
+        "Royal Arsenal first trophies they won was the Kent Senior Cup and London Charity Cup in 1889–90 and the London Senior Cup in 1890–91 these were the only football association trophies Arsenal won during their time in South East London.",
+        "Arsenal F.C.",
+        "Arsenal F.C.",
+        "Arsenal F.C.",
+        "Arsenal F.C.",
+        "Arsenal F.C."
+      ]
+    },
+    {
+      "topic_id": 12,
+      "core_sentences": [
+        "Ernest Rutherford\n\nRutherford performed his most famous work after receiving the Nobel prize in 1908.",
+        "Alfred Nobel\n\nAlfred Bernhard Nobel ( , ; 21 October 1833 – 10 December 1896) was a Swedish chemist, engineer, inventor, businessman, and philanthropist.",
+        "Rutherford performed his most famous work after he became a Nobel laureate.",
+        "The synthetic element nobelium was named after him.",
+        "Ernest Rutherford\n\nRutherford moved in 1907 to the Victoria University of Manchester (today University of Manchester) in the UK, where he and Thomas Royds proved that alpha radiation is helium nuclei.",
+        "Alfred Nobel was a Swedish chemist, engineer, and industrialist most famously known for the invention of dynamite.",
+        "Nobel Prize\n\nAccording to his will and testament read in Stockholm on 30 December 1896, a foundation established by Alfred Nobel would reward those who serve humanity.",
+        "Ernest Rutherford\n\nRutherford is considered to have been among the greatest scientists in history."
+      ]
+    },
+    {
+      "topic_id": 13,
+      "core_sentences": [
+        "Her parents were the actors and singers Josef Spitzeder and Elisabeth \"Betty\" Spitzeder-Vio.",
+        "Her parents met in Berlin where both were engaged at the Königsstädtisches Theater, Josef as a director and Betty as an actress; they married in 1831.",
+        "Cecily von Ziegesar\n\nIn New York City, while working at book-packaging firm Alloy Entertainment, she became inspired to create the \"Gossip Girl\" series, which presents a view of high-end teenage lifestyles.",
+        "Lise Meitner\n\nShe was born Elise Meitner on 7 November 1878 into a Jewish upper-middle-class family at the family home in 27 Kaiser Josefstrasse in the Leopoldstadt district of Vienna, the third of eight children of Hedwig and Philipp Meitner.",
+        "Adele Spitzeder\n\nWanting to follow in her parents' footsteps and against her mother's wishes, Spitzeder studied with Munich actresses Konstanze Dahn and Charlotte von Hagn.",
+        "She had six half-siblings from her father's first marriage to Henriette Schüler.",
+        "Described as \"a girl of extremes\" by creator Cecily von Ziegesar, she is a New York City socialite and a comical overachiever who possesses both snobbish and sensitive sides.",
+        "The birth register of Vienna's Jewish community lists her as being born on 17 November 1878, but all other documents list her date of birth as 7 November, which is what she used."
+      ]
+    },
+    {
+      "topic_id": 14,
+      "core_sentences": [
+        "The studio was founded in 1968 in New York City by Gary Kellgren and Chris Stone, who opened a Los Angeles branch the following year and a Sausalito, California, location in 1972.",
+        "Record Plant\n\nDuring the 1980s, they sold the New York and Sausalito studios; the former closed in 1987, the latter in 2008.",
+        "Radio City Music Hall\n\nIn total, over 650 movies are said to have premiered at the Music Hall.",
+        "The Record Plant in New York was the first studio to give recording artists a comfortable, casual environment rather than the clinical setting that was normal practice through the 1960s.",
+        "He initially envisioned building a tourist attraction adjacent to his studios in Burbank to entertain fans who wished to visit; however, he soon realized that the proposed site was too small.",
+        "Radio City Music Hall\n\nThe construction of Rockefeller Center occurred between 1932 and 1940.",
+        "The planned opera house was canceled in December 1929 due to various issues, but Rockefeller made a deal with RCA to develop Rockefeller Center as a mass media complex with four theaters.",
+        "Stone later said of Kellgren, \"He single-handedly was responsible for changing studios from what they were—fluorescent lights, white walls and hardwood floors—to the living rooms that they are today.\" The Los Angeles location has since added VIP lounges."
+      ]
+    },
+    {
+      "topic_id": 15,
+      "core_sentences": [
+        "Quoll\n\nQuolls are mostly carnivorous.",
+        "Each species of quoll lives in distinct geographical areas.",
+        "Quoll\n\nQuolls (; genus Dasyurus) are carnivorous marsupials native to Australia and New Guinea.",
+        "Predators such as foxes and cats prey on quolls and compete with them for food.",
+        "The other species of quoll have also been known to eat carrion.",
+        "Of the six species of quoll, four are found in Australia and two in New Guinea.",
+        "The smaller quolls primarily eat insects, birds, frogs, lizards and fruit; the larger species eat birds, reptiles, and mammals, including echidnas and possums.",
+        "The western quoll also inhabits mesic habitat, but has adapted to arid regions across inland Australia, while the northern quoll inhabits tropical habitat of high rainfall."
+      ]
+    },
+    {
+      "topic_id": 16,
+      "core_sentences": [
+        "Honeywell\n\nHoneywell International Inc.",
+        "The current chairman and chief executive officer (CEO) is Darius Adamczyk.",
+        "is an American publicly traded, multinational conglomerate headquartered in Charlotte, North Carolina.",
+        "film co-financier.",
+        "Warner Bros.",
+        "Warner Bros.",
+        "Warner Bros.",
+        "The company's current name, Honeywell International Inc., is the product of a merger in which Honeywell Inc."
+      ]
+    }
+  ]
+}
