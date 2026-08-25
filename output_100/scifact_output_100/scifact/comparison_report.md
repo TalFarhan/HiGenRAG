@@ -9,27 +9,15 @@
 - **sample_size**: None
 - **rerank_model**: None
 - **rerank_candidates**: None
-- **boundary_chunker_model**: sentence-transformers/all-mpnet-base-v2
-- **boundary_similarity_threshold**: 0.55
-- **anchor_llm_model**: qwen/qwen3-32b
 
-## 4 x 3 metric matrix (Hit@3 / MRR / P@3)
+## 4 x 4 metric matrix (Hit@3 / MRR / P@3)
 
-| Collection | dense_only Hit@3 | dense_only MRR | dense_only P@3 | hybrid Hit@3 | hybrid MRR | hybrid P@3 | queries_only Hit@3 | queries_only MRR | queries_only P@3 | hybrid fallback? |
-|---|---|---|---|---|---|---|---|---|---|---|
-| `scifact_fixed_token` | 92.5% | 0.876 | 35.0% | 87.5% | 0.771 | 33.3% | 33.3% | 0.269 | 13.6% | no |
-| `scifact_llm_chunks` | 91.7% | 0.868 | 53.1% | 83.3% | 0.731 | 46.9% | 27.5% | 0.206 | 15.0% | no |
-| `scifact_enriched_chunks` | 88.3% | 0.847 | 61.9% | 87.5% | 0.812 | 54.2% | 29.2% | 0.243 | 14.2% | no |
-| `scifact_enriched_chunks_forced` | 88.3% | 0.847 | 61.9% | 86.7% | 0.804 | 52.5% | 15.0% | 0.104 | 6.4% | no |
-
-## Auxiliary chunk statistics per method
-
-| Collection | Chunks | Avg tokens | Median tokens | Chosen K (BIC) |
-|---|---|---|---|---|
-| `scifact_fixed_token` | 110 | 304.2 | 278 | 19 |
-| `scifact_llm_chunks` | 263 | 125.6 | 95 | 18 |
-| `scifact_enriched_chunks` | 372 | 88.8 | 49 | 18 |
-| `scifact_enriched_chunks_forced` | 372 | 88.8 | 49 | 18 |
+| Collection | dense_only Hit@3 | dense_only MRR | dense_only P@3 | hybrid Hit@3 | hybrid MRR | hybrid P@3 | queries_only Hit@3 | queries_only MRR | queries_only P@3 | dense_fusion Hit@3 | dense_fusion MRR | dense_fusion P@3 | hybrid fallback? |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `scifact_fixed_token` | 92.5% | 0.876 | 35.0% | 87.5% | 0.771 | 33.3% | 33.3% | 0.269 | 13.6% | 38.3% | 0.351 | 13.6% | no |
+| `scifact_llm_chunks` | 91.7% | 0.868 | 53.1% | 83.3% | 0.731 | 46.9% | 27.5% | 0.206 | 15.0% | 34.2% | 0.311 | 11.9% | no |
+| `scifact_enriched_chunks` | 88.3% | 0.847 | 61.9% | 87.5% | 0.812 | 54.2% | 29.2% | 0.243 | 14.2% | 35.0% | 0.314 | 12.2% | no |
+| `scifact_enriched_chunks_forced` | 88.3% | 0.847 | 61.9% | 86.7% | 0.804 | 52.5% | 15.0% | 0.104 | 6.4% | 64.2% | 0.500 | 22.5% | no |
 
 ## Per-cell summary
 
@@ -58,6 +46,14 @@
 - P@3: 13.6%
 - Searched collection: `scifact_fixed_token_queries_only` (anchor-query vectors)
 
+### `scifact_fixed_token` - mode=`dense_fusion` (requested=`dense_fusion`)
+
+- Total claims: 120
+- Hits: 46
+- Hit@3: 38.3%
+- MRR: 0.351
+- P@3: 13.6%
+
 ### `scifact_llm_chunks` - mode=`dense_only` (requested=`dense_only`)
 
 - Total claims: 120
@@ -82,6 +78,14 @@
 - MRR: 0.206
 - P@3: 15.0%
 - Searched collection: `scifact_llm_chunks_queries_only` (anchor-query vectors)
+
+### `scifact_llm_chunks` - mode=`dense_fusion` (requested=`dense_fusion`)
+
+- Total claims: 120
+- Hits: 41
+- Hit@3: 34.2%
+- MRR: 0.311
+- P@3: 11.9%
 
 ### `scifact_enriched_chunks` - mode=`dense_only` (requested=`dense_only`)
 
@@ -108,6 +112,14 @@
 - P@3: 14.2%
 - Searched collection: `scifact_enriched_chunks_queries_only` (anchor-query vectors)
 
+### `scifact_enriched_chunks` - mode=`dense_fusion` (requested=`dense_fusion`)
+
+- Total claims: 120
+- Hits: 42
+- Hit@3: 35.0%
+- MRR: 0.314
+- P@3: 12.2%
+
 ### `scifact_enriched_chunks_forced` - mode=`dense_only` (requested=`dense_only`)
 
 - Total claims: 120
@@ -132,3 +144,11 @@
 - MRR: 0.104
 - P@3: 6.4%
 - Searched collection: `scifact_enriched_chunks_forced_queries_only` (anchor-query vectors)
+
+### `scifact_enriched_chunks_forced` - mode=`dense_fusion` (requested=`dense_fusion`)
+
+- Total claims: 120
+- Hits: 77
+- Hit@3: 64.2%
+- MRR: 0.500
+- P@3: 22.5%

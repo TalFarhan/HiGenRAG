@@ -9,27 +9,15 @@
 - **sample_size**: None
 - **rerank_model**: None
 - **rerank_candidates**: None
-- **boundary_chunker_model**: sentence-transformers/all-mpnet-base-v2
-- **boundary_similarity_threshold**: 0.55
-- **anchor_llm_model**: qwen/qwen3-32b
 
-## 4 x 3 metric matrix (Hit@3 / MRR / P@3)
+## 4 x 4 metric matrix (Hit@3 / MRR / P@3)
 
-| Collection | dense_only Hit@3 | dense_only MRR | dense_only P@3 | hybrid Hit@3 | hybrid MRR | hybrid P@3 | queries_only Hit@3 | queries_only MRR | queries_only P@3 | hybrid fallback? |
-|---|---|---|---|---|---|---|---|---|---|---|
-| `fiqa_fixed_token` | 84.2% | 0.800 | 30.5% | 69.5% | 0.596 | 24.6% | 11.6% | 0.074 | 3.9% | no |
-| `fiqa_llm_chunks` | 81.1% | 0.742 | 51.6% | 77.9% | 0.661 | 45.6% | 11.6% | 0.086 | 5.3% | no |
-| `fiqa_enriched_chunks` | 78.9% | 0.716 | 47.4% | 73.7% | 0.626 | 40.4% | 13.7% | 0.109 | 6.7% | no |
-| `fiqa_enriched_chunks_forced` | 78.9% | 0.716 | 47.4% | 71.6% | 0.612 | 40.0% | 5.3% | 0.035 | 2.5% | no |
-
-## Auxiliary chunk statistics per method
-
-| Collection | Chunks | Avg tokens | Median tokens | Chosen K (BIC) |
-|---|---|---|---|---|
-| `fiqa_fixed_token` | 102 | 203.0 | 162 | 7 |
-| `fiqa_llm_chunks` | 395 | 51.6 | 42 | 9 |
-| `fiqa_enriched_chunks` | 498 | 40.9 | 25 | 9 |
-| `fiqa_enriched_chunks_forced` | 498 | 40.9 | 25 | 9 |
+| Collection | dense_only Hit@3 | dense_only MRR | dense_only P@3 | hybrid Hit@3 | hybrid MRR | hybrid P@3 | queries_only Hit@3 | queries_only MRR | queries_only P@3 | dense_fusion Hit@3 | dense_fusion MRR | dense_fusion P@3 | hybrid fallback? |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `fiqa_fixed_token` | 84.2% | 0.800 | 30.5% | 69.5% | 0.596 | 24.6% | 11.6% | 0.074 | 3.9% | 12.6% | 0.116 | 4.2% | no |
+| `fiqa_llm_chunks` | 81.1% | 0.742 | 51.6% | 77.9% | 0.661 | 45.6% | 11.6% | 0.086 | 5.3% | 15.8% | 0.128 | 5.6% | no |
+| `fiqa_enriched_chunks` | 78.9% | 0.716 | 47.4% | 73.7% | 0.626 | 40.4% | 13.7% | 0.109 | 6.7% | 24.2% | 0.186 | 8.1% | no |
+| `fiqa_enriched_chunks_forced` | 78.9% | 0.716 | 47.4% | 71.6% | 0.612 | 40.0% | 5.3% | 0.035 | 2.5% | 45.3% | 0.296 | 15.1% | no |
 
 ## Per-cell summary
 
@@ -58,6 +46,14 @@
 - P@3: 3.9%
 - Searched collection: `fiqa_fixed_token_queries_only` (anchor-query vectors)
 
+### `fiqa_fixed_token` - mode=`dense_fusion` (requested=`dense_fusion`)
+
+- Total claims: 95
+- Hits: 12
+- Hit@3: 12.6%
+- MRR: 0.116
+- P@3: 4.2%
+
 ### `fiqa_llm_chunks` - mode=`dense_only` (requested=`dense_only`)
 
 - Total claims: 95
@@ -82,6 +78,14 @@
 - MRR: 0.086
 - P@3: 5.3%
 - Searched collection: `fiqa_llm_chunks_queries_only` (anchor-query vectors)
+
+### `fiqa_llm_chunks` - mode=`dense_fusion` (requested=`dense_fusion`)
+
+- Total claims: 95
+- Hits: 15
+- Hit@3: 15.8%
+- MRR: 0.128
+- P@3: 5.6%
 
 ### `fiqa_enriched_chunks` - mode=`dense_only` (requested=`dense_only`)
 
@@ -108,6 +112,14 @@
 - P@3: 6.7%
 - Searched collection: `fiqa_enriched_chunks_queries_only` (anchor-query vectors)
 
+### `fiqa_enriched_chunks` - mode=`dense_fusion` (requested=`dense_fusion`)
+
+- Total claims: 95
+- Hits: 23
+- Hit@3: 24.2%
+- MRR: 0.186
+- P@3: 8.1%
+
 ### `fiqa_enriched_chunks_forced` - mode=`dense_only` (requested=`dense_only`)
 
 - Total claims: 95
@@ -132,3 +144,11 @@
 - MRR: 0.035
 - P@3: 2.5%
 - Searched collection: `fiqa_enriched_chunks_forced_queries_only` (anchor-query vectors)
+
+### `fiqa_enriched_chunks_forced` - mode=`dense_fusion` (requested=`dense_fusion`)
+
+- Total claims: 95
+- Hits: 43
+- Hit@3: 45.3%
+- MRR: 0.296
+- P@3: 15.1%

@@ -38,6 +38,9 @@ MIN_TOKENS = 256
 MAX_TOKENS = 512
 MAX_GLOBAL_TOPICS = 20
 MIN_GLOBAL_K = 3
+# Per-document GMM uses a tighter K range: short docs cannot support 20 clusters.
+MIN_LOCAL_K = 1
+MAX_LOCAL_K = 5
 # None = load every document that appears in positive test qrels (SciFact: 283
 # docs → 300 evaluable claims). Set an int for a quick capped subset.
 DOCUMENT_LIMIT: int | None = None
@@ -223,6 +226,66 @@ def fit_global_sentence_gmm(
     )
     labels = gmm.fit_predict(embeddings)
     return gmm, labels.astype(int)
+
+
+def label_document_sentences_local(
+    embeddings: np.ndarray,
+    pca_n_components: int = GMM_PCA_N_COMPONENTS,
+    min_k: int = MIN_LOCAL_K,
+    max_k: int = MAX_LOCAL_K,
+) -> np.ndarray:
+    """Fit a per-document GMM and return local topic labels for each sentence.
+
+    Short documents (0 or 1 sentences) skip PCA/BIC/GMM and receive ``topic_id=0``.
+    PCA dimensionality is ``min(pca_n_components, n_sentences, embedding_dim)`` so
+    short documents cannot request more components than they have samples.
+    """
+    if embeddings is None or embeddings.ndim < 1 or int(embeddings.shape[0]) == 0:
+        return np.array([], dtype=int)
+    n = int(embeddings.shape[0])
+    if n == 1:
+        return np.zeros(1, dtype=int)
+    d = int(embeddings.shape[1]) if embeddings.ndim > 1 else 1
+    n_components = min(int(pca_n_components), n, d)
+    reduced = reduce_embeddings_for_gmm(embeddings, n_components=n_components)
+    optimal_k = find_optimal_k_bic(reduced, max_k=max_k, min_k=min_k)
+    _gmm, labels = fit_global_sentence_gmm(reduced, optimal_k)
+    return labels.astype(int)
+
+
+def label_sentences_for_corpus_local(
+    sentences_per_doc: list[list[str]],
+    embeddings: np.ndarray,
+) -> list[list[int]]:
+    """Slice a once-embedded corpus and assign local GMM topic ids per document.
+
+    ``embeddings`` must be aligned with the flattened sentence order produced by
+    ``flatten_sentences_for_corpus`` (document order, then sentence order).
+    Topic ids are local: the same integer in two documents does not mean the
+    same semantic topic.
+    """
+    topics_per_doc: list[list[int]] = []
+    cursor = 0
+    n_total = int(embeddings.shape[0]) if embeddings is not None else 0
+    for sents in sentences_per_doc:
+        n = len(sents)
+        end = cursor + n
+        if n == 0 or cursor >= n_total:
+            slice_emb = np.zeros((0, 1), dtype=float)
+        else:
+            slice_emb = embeddings[cursor:end]
+        labels = label_document_sentences_local(slice_emb)
+        if int(labels.shape[0]) != n:
+            # Guard against a slice/label mismatch so packing never sees a
+            # zip(strict=True) failure later.
+            padded = np.zeros(n, dtype=int)
+            take = min(n, int(labels.shape[0]))
+            if take:
+                padded[:take] = labels[:take]
+            labels = padded
+        topics_per_doc.append([int(x) for x in labels])
+        cursor = end
+    return topics_per_doc
 
 
 def _labels_for_sentences_per_doc(

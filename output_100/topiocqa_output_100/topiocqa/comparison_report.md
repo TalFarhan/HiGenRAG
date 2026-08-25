@@ -9,27 +9,15 @@
 - **sample_size**: None
 - **rerank_model**: None
 - **rerank_candidates**: None
-- **boundary_chunker_model**: sentence-transformers/all-mpnet-base-v2
-- **boundary_similarity_threshold**: 0.55
-- **anchor_llm_model**: qwen/qwen3-32b
 
-## 4 x 3 metric matrix (Hit@3 / MRR / P@3)
+## 4 x 4 metric matrix (Hit@3 / MRR / P@3)
 
-| Collection | dense_only Hit@3 | dense_only MRR | dense_only P@3 | hybrid Hit@3 | hybrid MRR | hybrid P@3 | queries_only Hit@3 | queries_only MRR | queries_only P@3 | hybrid fallback? |
-|---|---|---|---|---|---|---|---|---|---|---|
-| `topiocqa_fixed_token` | 35.7% | 0.224 | 11.9% | 37.9% | 0.236 | 12.6% | 22.1% | 0.139 | 7.4% | no |
-| `topiocqa_llm_chunks` | 32.9% | 0.212 | 12.4% | 32.1% | 0.211 | 12.9% | 25.0% | 0.136 | 8.3% | no |
-| `topiocqa_enriched_chunks` | 35.7% | 0.223 | 12.4% | 37.9% | 0.226 | 12.9% | 21.4% | 0.121 | 7.4% | no |
-| `topiocqa_enriched_chunks_forced` | 35.7% | 0.223 | 12.4% | 39.3% | 0.229 | 13.3% | 14.3% | 0.094 | 5.5% | no |
-
-## Auxiliary chunk statistics per method
-
-| Collection | Chunks | Avg tokens | Median tokens | Chosen K (BIC) |
-|---|---|---|---|---|
-| `topiocqa_fixed_token` | 100 | 143.5 | 148 | 14 |
-| `topiocqa_llm_chunks` | 224 | 64.3 | 57 | 14 |
-| `topiocqa_enriched_chunks` | 204 | 70.6 | 50 | 14 |
-| `topiocqa_enriched_chunks_forced` | 204 | 70.6 | 50 | 14 |
+| Collection | dense_only Hit@3 | dense_only MRR | dense_only P@3 | hybrid Hit@3 | hybrid MRR | hybrid P@3 | queries_only Hit@3 | queries_only MRR | queries_only P@3 | dense_fusion Hit@3 | dense_fusion MRR | dense_fusion P@3 | hybrid fallback? |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `topiocqa_fixed_token` | 35.7% | 0.224 | 11.9% | 37.9% | 0.236 | 12.6% | 22.1% | 0.139 | 7.4% | 28.6% | 0.190 | 9.5% | no |
+| `topiocqa_llm_chunks` | 32.9% | 0.212 | 12.4% | 32.1% | 0.211 | 12.9% | 25.0% | 0.136 | 8.3% | 32.1% | 0.205 | 10.7% | no |
+| `topiocqa_enriched_chunks` | 35.7% | 0.223 | 12.4% | 37.9% | 0.226 | 12.9% | 21.4% | 0.121 | 7.4% | 31.4% | 0.199 | 10.5% | no |
+| `topiocqa_enriched_chunks_forced` | 35.7% | 0.223 | 12.4% | 39.3% | 0.229 | 13.3% | 14.3% | 0.094 | 5.5% | 33.6% | 0.221 | 11.2% | no |
 
 ## Per-cell summary
 
@@ -58,6 +46,14 @@
 - P@3: 7.4%
 - Searched collection: `topiocqa_fixed_token_queries_only` (anchor-query vectors)
 
+### `topiocqa_fixed_token` - mode=`dense_fusion` (requested=`dense_fusion`)
+
+- Total claims: 140
+- Hits: 40
+- Hit@3: 28.6%
+- MRR: 0.190
+- P@3: 9.5%
+
 ### `topiocqa_llm_chunks` - mode=`dense_only` (requested=`dense_only`)
 
 - Total claims: 140
@@ -82,6 +78,14 @@
 - MRR: 0.136
 - P@3: 8.3%
 - Searched collection: `topiocqa_llm_chunks_queries_only` (anchor-query vectors)
+
+### `topiocqa_llm_chunks` - mode=`dense_fusion` (requested=`dense_fusion`)
+
+- Total claims: 140
+- Hits: 45
+- Hit@3: 32.1%
+- MRR: 0.205
+- P@3: 10.7%
 
 ### `topiocqa_enriched_chunks` - mode=`dense_only` (requested=`dense_only`)
 
@@ -108,6 +112,14 @@
 - P@3: 7.4%
 - Searched collection: `topiocqa_enriched_chunks_queries_only` (anchor-query vectors)
 
+### `topiocqa_enriched_chunks` - mode=`dense_fusion` (requested=`dense_fusion`)
+
+- Total claims: 140
+- Hits: 44
+- Hit@3: 31.4%
+- MRR: 0.199
+- P@3: 10.5%
+
 ### `topiocqa_enriched_chunks_forced` - mode=`dense_only` (requested=`dense_only`)
 
 - Total claims: 140
@@ -132,3 +144,11 @@
 - MRR: 0.094
 - P@3: 5.5%
 - Searched collection: `topiocqa_enriched_chunks_forced_queries_only` (anchor-query vectors)
+
+### `topiocqa_enriched_chunks_forced` - mode=`dense_fusion` (requested=`dense_fusion`)
+
+- Total claims: 140
+- Hits: 47
+- Hit@3: 33.6%
+- MRR: 0.221
+- P@3: 11.2%

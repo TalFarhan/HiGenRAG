@@ -16,6 +16,7 @@ COLLECTION_ENRICHED_CHUNKS = "enriched_chunks"
 COLLECTION_ENRICHED_CHUNKS_FORCED = "enriched_chunks_forced"
 COLLECTION_ENRICHED_CHUNKS_MULTI = "enriched_chunks_multi"
 COLLECTION_ENRICHED_CHUNKS_ENTITIES = "enriched_chunks_entities"
+COLLECTION_ENRICHED_CHUNKS_LOCAL = "enriched_chunks_local"
 
 # Legacy names kept for reading older on-disk artefacts.
 COLLECTION_BASELINE_CHAR = "baseline_char"
@@ -30,6 +31,7 @@ METHOD_COLLECTION_KEYS: dict[str, str] = {
     "semantic_gmm_forced": COLLECTION_ENRICHED_CHUNKS_FORCED,
     "semantic_gmm_multi": COLLECTION_ENRICHED_CHUNKS_MULTI,
     "semantic_gmm_entities": COLLECTION_ENRICHED_CHUNKS_ENTITIES,
+    "semantic_gmm_local": COLLECTION_ENRICHED_CHUNKS_LOCAL,
 }
 
 
@@ -105,6 +107,7 @@ def method_collections(dataset_name: str) -> dict[str, dict[str, str]]:
         "semantic_gmm_forced": "Global semantic GMM (forced topic coverage)",
         "semantic_gmm_multi": "Global semantic GMM (multi-query anchors, N=3)",
         "semantic_gmm_entities": "Global semantic GMM (entity-driven anchors)",
+        "semantic_gmm_local": "Local semantic GMM (per-document boundaries, global anchors)",
     }
     for method, base in METHOD_COLLECTION_KEYS.items():
         collection = prefixed_collection(slug, base)

@@ -4,8 +4,9 @@ RAG Ablation Orchestrator – run the full 3x3 comparison pipeline end-to-end.
 This script chains all stages of the ablation study so that one command
 produces:
 
-1. Raw chunks for each chunking method (fixed_token, llm_boundary, semantic_gmm;
-   semantic_gmm_forced and semantic_gmm_multi share semantic_gmm raw chunks).
+1. Raw chunks for each chunking method (fixed_token, llm_boundary, semantic_gmm,
+   semantic_gmm_local; semantic_gmm_forced / _multi / _entities share
+   semantic_gmm raw chunks. ``semantic_gmm_local`` has its own raw chunks).
 2. Enriched chunks (topic_id, keywords, anchor_queries) for each method by
    running :func:`enrichment_layer.enrich_chunk_set` (selective vs forced anchor
    association for the two semantic GMM variants).
@@ -79,6 +80,7 @@ from semantic_chunker import (
     fit_global_sentence_gmm,
     flatten_sentences_for_corpus,
     form_semantic_physical_chunks,
+    label_sentences_for_corpus_local,
     reduce_embeddings_for_gmm,
 )
 from dataset_paths import (
@@ -140,7 +142,12 @@ def _anchors_path(method: str) -> Path:
 
 
 def _raw_chunk_method(method: str) -> str:
-    """Map ablation methods that share identical chunking to one raw-chunk key."""
+    """Map ablation methods that share identical chunking to one raw-chunk key.
+
+    ``semantic_gmm_local`` is intentionally *not* mapped onto ``semantic_gmm``:
+    local per-document GMM produces different boundaries and must keep its own
+    raw-chunk artefact.
+    """
     if method in (
         "semantic_gmm_forced",
         "semantic_gmm_multi",
@@ -299,6 +306,39 @@ def chunk_semantic_gmm(
     return out
 
 
+def chunk_semantic_gmm_local(
+    documents: list[dict[str, Any]],
+    out_path: Path,
+    min_tokens: int = MIN_TOKENS,
+    max_tokens: int = MAX_TOKENS,
+    embedding_model: Optional[SentenceTransformer] = None,
+) -> list[dict[str, Any]]:
+    """Method C-local: per-document GMM boundaries, then the same physical packer.
+
+    Embeds every corpus sentence once, then fits an independent PCA→BIC→GMM
+    on each document's slice. Downstream enrichment stays global (hybrid
+    ablation): this function only changes *chunk boundaries*.
+    """
+    if embedding_model is None:
+        embedding_model = SentenceTransformer(EMBEDDING_MODEL_NAME)
+    flat_sentences, _flat_doc_ids, sentences_per_doc = flatten_sentences_for_corpus(documents)
+    embeddings = embed_sentence_texts(flat_sentences, model=embedding_model)
+    if embeddings.shape[0] == 0:
+        topics_per_doc = [[] for _ in sentences_per_doc]
+    else:
+        topics_per_doc = label_sentences_for_corpus_local(sentences_per_doc, embeddings)
+    chunks = form_semantic_physical_chunks(
+        documents,
+        sentences_per_doc,
+        topics_per_doc,
+        min_tokens=min_tokens,
+        max_tokens=max_tokens,
+    )
+    out = [_chunk_to_dict(c) for c in chunks]
+    _save_chunks(out_path, out)
+    return out
+
+
 CHUNKING_DISPATCH = {
     "fixed_token": chunk_fixed_token,
     "llm_boundary": chunk_llm_boundary,
@@ -306,6 +346,7 @@ CHUNKING_DISPATCH = {
     "semantic_gmm_forced": chunk_semantic_gmm,
     "semantic_gmm_multi": chunk_semantic_gmm,
     "semantic_gmm_entities": chunk_semantic_gmm,
+    "semantic_gmm_local": chunk_semantic_gmm_local,
 }
 
 
@@ -331,6 +372,10 @@ def run_chunking_stage(
             )
         elif chunk_method == "semantic_gmm":
             raw_by_key[chunk_method] = chunk_semantic_gmm(
+                documents, path, embedding_model=embedding_model,
+            )
+        elif chunk_method == "semantic_gmm_local":
+            raw_by_key[chunk_method] = chunk_semantic_gmm_local(
                 documents, path, embedding_model=embedding_model,
             )
         else:
