@@ -36,11 +36,11 @@ EMBEDDING_MODEL_NAME = "sentence-transformers/all-mpnet-base-v2"
 EMBEDDING_DIM = 768  # kept for downstream vector stores using the same model
 MIN_TOKENS = 256
 MAX_TOKENS = 512
-MAX_GLOBAL_TOPICS = 20
 MIN_GLOBAL_K = 3
-# Per-document GMM uses a tighter K range: short docs cannot support 20 clusters.
+# Per-document GMM uses a tighter K range: short docs cannot support many clusters.
 MIN_LOCAL_K = 1
-MAX_LOCAL_K = 5
+# Default BIC early-stopping patience: stop after this many consecutive worse steps.
+BIC_PATIENCE = 3
 # None = load every document that appears in positive test qrels (SciFact: 283
 # docs → 300 evaluable claims). Set an int for a quick capped subset.
 DOCUMENT_LIMIT: int | None = None
@@ -67,14 +67,14 @@ def _count_tokens(text: str) -> int:
 
 def _get_evidence_doc_ids(dataset_name: str) -> set[str]:
     """Collect doc_ids that have positive relevance in the evaluation qrels."""
-    from dataset_loader import get_evidence_doc_ids
+    from src.data.dataset_loader import get_evidence_doc_ids
 
     return get_evidence_doc_ids(dataset_name)
 
 
 def load_corpus(dataset_name: str, limit: int | None = DOCUMENT_LIMIT) -> list[dict[str, Any]]:
     """Load corpus filtered to documents with evidence in the golden qrels."""
-    from dataset_loader import load_corpus as _load_corpus_unified
+    from src.data.dataset_loader import load_corpus as _load_corpus_unified
 
     return _load_corpus_unified(dataset_name, limit=limit)
 
@@ -159,28 +159,69 @@ def reduce_embeddings_for_gmm(
     return reduced
 
 
-def find_optimal_k_bic(embeddings: np.ndarray, max_k: int, min_k: int = MIN_GLOBAL_K) -> int:
-    """Pick mixture component count K in [lower..upper] with lowest BIC (diagonal covariance).
+def compute_global_max_k(n_sentences: int) -> int:
+    """Dynamic upper bound for the corpus-wide (global) GMM BIC search.
+
+    Scales the number of topics with corpus size so small datasets stop early
+    while massive corpora may explore many more topics when the BIC curve
+    demands it. The formula keeps a floor of 10 and a ceiling of 150.
+    """
+    return min(150, max(10, int(n_sentences) // 50))
+
+
+def compute_local_max_k(n_sentences: int) -> int:
+    """Dynamic upper bound for a single-document (local) GMM BIC search.
+
+    Scales with the document's sentence count so we never attempt to find many
+    topics in a short document. The formula keeps a floor of 3 and a ceiling of
+    20.
+    """
+    return min(20, max(3, int(n_sentences) // 4))
+
+
+def find_optimal_k_bic(
+    embeddings: np.ndarray,
+    max_k: int,
+    min_k: int = MIN_GLOBAL_K,
+    patience: int = BIC_PATIENCE,
+) -> int:
+    """Pick mixture component count K with the lowest BIC (diagonal covariance).
+
+    Iterates K upward from ``min_k`` and tracks the absolute minimum BIC seen.
+    Early stopping halts the search once BIC has worsened for ``patience``
+    consecutive values of K, returning the K that produced the best (lowest)
+    BIC found so far. This avoids fitting the full range when the curve has
+    clearly passed its minimum.
+
+    ``max_k`` is strictly bounded by ``n_samples - 1`` so a mixture never has
+    more components than the data can support.
 
     Expects *embeddings* in the same space used for GMM (typically PCA-reduced).
     """
     n = int(embeddings.shape[0])
     if n <= 0:
         return 1
-    upper = min(int(max_k), n)
-    lower = max(1, min(min_k, upper))
+
+    # A K-component mixture needs more samples than components, so cap the upper
+    # bound strictly below the sample count.
+    upper = min(int(max_k), n - 1)
+    lower = max(1, min(int(min_k), upper))
     if upper < lower:
         return 1
 
     logger.info(
-        "BIC search: min_k=%d max_k=%d n=%d covariance_type=diag",
+        "BIC search: min_k=%d max_k=%d (effective_upper=%d) n=%d patience=%d covariance_type=diag",
         min_k,
         max_k,
+        upper,
         n,
+        patience,
     )
 
-    best_k = 1
+    best_k = lower
     best_bic = float("inf")
+    prev_bic: float | None = None
+    worse_streak = 0
 
     for k in range(lower, upper + 1):
         try:
@@ -192,15 +233,33 @@ def find_optimal_k_bic(embeddings: np.ndarray, max_k: int, min_k: int = MIN_GLOB
             )
             gmm.fit(embeddings)
             bic = float(gmm.bic(embeddings))
-            if bic < best_bic:
-                best_bic = bic
-                best_k = k
         except Exception as exc:
             logger.debug("GMM fit failed for K=%d: %s", k, exc)
             continue
 
+        if bic < best_bic:
+            best_bic = bic
+            best_k = k
+
+        if prev_bic is not None and bic > prev_bic:
+            worse_streak += 1
+        else:
+            worse_streak = 0
+        prev_bic = bic
+
+        if worse_streak >= patience:
+            logger.info(
+                "BIC early stop at K=%d after %d consecutive worse steps "
+                "(best K=%d, best BIC=%.4f)",
+                k,
+                worse_streak,
+                best_k,
+                best_bic,
+            )
+            break
+
     logger.info(
-        "BIC-optimal global K=%d (n=%d, min_k=%d, cap=%d, cov=diag)",
+        "BIC-optimal K=%d (n=%d, min_k=%d, cap=%d, cov=diag)",
         best_k,
         n,
         min_k,
@@ -232,13 +291,16 @@ def label_document_sentences_local(
     embeddings: np.ndarray,
     pca_n_components: int = GMM_PCA_N_COMPONENTS,
     min_k: int = MIN_LOCAL_K,
-    max_k: int = MAX_LOCAL_K,
+    max_k: int | None = None,
 ) -> np.ndarray:
     """Fit a per-document GMM and return local topic labels for each sentence.
 
     Short documents (0 or 1 sentences) skip PCA/BIC/GMM and receive ``topic_id=0``.
     PCA dimensionality is ``min(pca_n_components, n_sentences, embedding_dim)`` so
     short documents cannot request more components than they have samples.
+
+    When ``max_k`` is ``None`` the upper bound is derived dynamically from the
+    document's sentence count via :func:`compute_local_max_k`.
     """
     if embeddings is None or embeddings.ndim < 1 or int(embeddings.shape[0]) == 0:
         return np.array([], dtype=int)
@@ -248,7 +310,8 @@ def label_document_sentences_local(
     d = int(embeddings.shape[1]) if embeddings.ndim > 1 else 1
     n_components = min(int(pca_n_components), n, d)
     reduced = reduce_embeddings_for_gmm(embeddings, n_components=n_components)
-    optimal_k = find_optimal_k_bic(reduced, max_k=max_k, min_k=min_k)
+    local_max_k = compute_local_max_k(n) if max_k is None else int(max_k)
+    optimal_k = find_optimal_k_bic(reduced, max_k=local_max_k, min_k=min_k)
     _gmm, labels = fit_global_sentence_gmm(reduced, optimal_k)
     return labels.astype(int)
 
@@ -341,9 +404,20 @@ def form_semantic_physical_chunks(
     topics_per_doc: list[list[int]],
     min_tokens: int,
     max_tokens: int,
+    enforce_min_tokens: bool = False,
 ) -> list[Chunk]:
-    """Merge adjacent sentences per document with token bounds and global-topic boundaries."""
-    logger.debug("Chunking with min_tokens=%d max_tokens=%d", min_tokens, max_tokens)
+    """Merge adjacent sentences per document with token bounds and global-topic boundaries.
+
+    With ``enforce_min_tokens=False`` (the original behaviour) every topic change
+    starts a new chunk and ``min_tokens`` is not applied. With
+    ``enforce_min_tokens=True`` a topic change only closes the buffer once it
+    holds at least ``min_tokens``, and a short trailing chunk is merged into the
+    previous chunk of the same document when the result fits in ``max_tokens``.
+    """
+    logger.debug(
+        "Chunking with min_tokens=%d max_tokens=%d enforce_min_tokens=%s",
+        min_tokens, max_tokens, enforce_min_tokens,
+    )
     all_chunks: list[Chunk] = []
     chunk_counter = 0
 
@@ -351,11 +425,17 @@ def form_semantic_physical_chunks(
         doc_id = str(doc["doc_id"])
         buffer_sents: list[str] = []
         buffer_topics: list[int] = []
+        doc_chunk_start = len(all_chunks)
+        last_flushed: tuple[list[str], list[int]] | None = None
+
+        def buffer_tokens() -> int:
+            return _count_tokens("\n\n".join(buffer_sents).strip())
 
         def flush_buffer() -> None:
-            nonlocal chunk_counter
+            nonlocal chunk_counter, last_flushed
             if not buffer_sents:
                 return
+            last_flushed = (list(buffer_sents), list(buffer_topics))
             text = "\n\n".join(buffer_sents).strip()
             tid = int(_primary_topic(buffer_topics))
             all_chunks.append(
@@ -376,7 +456,8 @@ def form_semantic_physical_chunks(
             for piece in pieces:
                 t = int(topic)
                 if buffer_sents and t != _primary_topic(buffer_topics):
-                    flush_buffer()
+                    if not enforce_min_tokens or buffer_tokens() >= min_tokens:
+                        flush_buffer()
 
                 candidate = "\n\n".join(buffer_sents + [piece]).strip() if buffer_sents else piece
                 if buffer_sents and _count_tokens(candidate) > max_tokens:
@@ -385,6 +466,21 @@ def form_semantic_physical_chunks(
 
                 buffer_sents.append(piece)
                 buffer_topics.append(t)
+
+        if (
+            enforce_min_tokens
+            and buffer_sents
+            and last_flushed is not None
+            and len(all_chunks) > doc_chunk_start
+            and buffer_tokens() < min_tokens
+        ):
+            prev_sents, prev_topics = last_flushed
+            merged = "\n\n".join(prev_sents + buffer_sents).strip()
+            if _count_tokens(merged) <= max_tokens:
+                all_chunks.pop()
+                chunk_counter -= 1
+                buffer_sents[:0] = prev_sents
+                buffer_topics[:0] = prev_topics
 
         flush_buffer()
 
@@ -529,8 +625,9 @@ def run_pipeline(
         chunks: list[Chunk] = []
     else:
         reduced = reduce_embeddings_for_gmm(embeddings, n_components=GMM_PCA_N_COMPONENTS)
+        global_max_k = compute_global_max_k(int(embeddings.shape[0]))
         optimal_k = find_optimal_k_bic(
-            reduced, MAX_GLOBAL_TOPICS, min_k=min_global_k
+            reduced, global_max_k, min_k=min_global_k
         )
         _gmm, labels = fit_global_sentence_gmm(reduced, optimal_k)
         topics_per_doc = _labels_for_sentences_per_doc(sentences_per_doc, labels)

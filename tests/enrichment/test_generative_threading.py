@@ -6,7 +6,7 @@ implementation lands, so they are expected to fail until
 ``generate_global_anchor_queries`` learns its ``n_queries`` / ``styles``
 keyword arguments.
 
-Contract under test (see ``spec_multi_query.md`` section 3):
+Contract under test (see ``specs/spec_multi_query.md`` section 3):
 
 * The generator makes a SINGLE multi-style LLM call per topic. The model
   returns a structured JSON array of objects, one per requested style::
@@ -35,18 +35,10 @@ exposing ``.content``.
 from __future__ import annotations
 
 import json
-import sys
-from pathlib import Path
 
 import pytest
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-SRC_DIR = REPO_ROOT / "src"
-for _p in (REPO_ROOT, SRC_DIR):
-    if str(_p) not in sys.path:
-        sys.path.insert(0, str(_p))
-
-import generative_threading as gt  # noqa: E402
+import src.enrichment.generative_threading as gt
 
 MULTI_STYLES = ("technical", "natural_language", "keyword")
 
@@ -438,3 +430,26 @@ def test_entities_strategy_rejects_use_llm_false() -> None:
             [{"topic_id": 0, "core_sentences": ["x"]}],
             use_llm=False, strategy="entities",
         )
+
+
+def test_make_anchor_chat_groq_disables_reasoning(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # Qwen3.6 ignores /no_think; Groq must send reasoning_effort=none or the
+    # token budget is spent on CoT and clean_anchor_query yields FALLBACK_QUERY.
+    captured: dict = {}
+
+    class _FakeChatGroq:
+        def __init__(self, **kwargs):  # noqa: ANN003
+            captured.update(kwargs)
+
+    monkeypatch.setattr("langchain_groq.ChatGroq", _FakeChatGroq)
+
+    llm = gt._make_anchor_chat_groq(max_tokens=256, temperature=0.35)
+
+    assert isinstance(llm, _FakeChatGroq)
+    assert captured["model"] == gt.ANCHOR_LLM_MODEL_NAME
+    assert captured["max_tokens"] == 256
+    assert captured["temperature"] == 0.35
+    assert captured["reasoning_effort"] == "none"
+    assert captured["reasoning_effort"] == gt.ANCHOR_LLM_REASONING_EFFORT

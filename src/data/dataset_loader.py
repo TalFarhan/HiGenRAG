@@ -17,7 +17,7 @@ from typing import Any
 
 import ir_datasets
 
-from dataset_paths import corpus_cache_path, normalize_dataset_name
+from src.data.dataset_paths import corpus_cache_path, normalize_dataset_name
 
 logger = logging.getLogger(__name__)
 

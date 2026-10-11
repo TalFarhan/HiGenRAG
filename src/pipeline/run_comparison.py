@@ -1,15 +1,19 @@
 """
-RAG Ablation Orchestrator – run the full 3x3 comparison pipeline end-to-end.
+RAG Ablation Orchestrator – run the active comparison pipeline end-to-end.
 
 This script chains all stages of the ablation study so that one command
 produces:
 
-1. Raw chunks for each chunking method (fixed_token, llm_boundary, semantic_gmm,
-   semantic_gmm_local; semantic_gmm_forced / _multi / _entities share
-   semantic_gmm raw chunks. ``semantic_gmm_local`` has its own raw chunks).
+1. Raw chunks for each chunking method. There are three distinct chunkers:
+   fixed_token, llm_boundary, and the semantic GMM boundary chunkers (global
+   and per-document/local). The seven active methods reuse these raw chunks:
+   semantic_gmm_multi / semantic_gmm_multi_forced / semantic_gmm_entities share
+   the global GMM raw chunks (raw key ``semantic_gmm_multi``); while
+   semantic_gmm_local_multi / semantic_gmm_local_multi_forced share the local
+   GMM raw chunks (raw key ``semantic_gmm_local_multi``).
 2. Enriched chunks (topic_id, keywords, anchor_queries) for each method by
    running :func:`enrichment_layer.enrich_chunk_set` (selective vs forced anchor
-   association for the two semantic GMM variants).
+   association for the semantic GMM variants).
 3. One Qdrant collection per method with the enriched payload (plus queries_only siblings).
 4. The evaluation matrix (dense_only / hybrid / queries_only / dense_fusion) saved as
    ``output/<dataset>/comparison_report.{json,md}``. ``dense_fusion`` fuses the
@@ -42,11 +46,9 @@ load_dotenv()
 from qdrant_client import QdrantClient
 from sentence_transformers import SentenceTransformer
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from semantic_chunker import (
+from src.chunking.semantic_chunker import (
     DOCUMENT_LIMIT,
     EMBEDDING_MODEL_NAME,
-    MAX_GLOBAL_TOPICS,
     MAX_TOKENS,
     MIN_GLOBAL_K,
     MIN_TOKENS,
@@ -56,12 +58,12 @@ from semantic_chunker import (
     load_corpus,
     split_document_into_sentences,
 )
-from fixed_token_chunker import (
+from src.chunking.fixed_token_chunker import (
     DEFAULT_CHUNK_SIZE,
     DEFAULT_OVERLAP_RATIO,
     chunk_documents_fixed_token,
 )
-from llm_chunker import (
+from src.chunking.llm_chunker import (
     BOUNDARY_SIMILARITY_THRESHOLD,
     DEFAULT_CACHE_PATH as LLM_CACHE_PATH,
     LLM_MODEL_NAME,
@@ -71,10 +73,11 @@ from llm_chunker import (
     _LLMResponseCache,
     llm_chunk_documents,
 )
-from generative_threading import ANCHOR_LLM_MODEL_NAME
-from semantic_chunker import (
+from src.enrichment.generative_threading import ANCHOR_LLM_MODEL_NAME
+from src.chunking.semantic_chunker import (
     GMM_PCA_N_COMPONENTS,
     collect_core_sentences_per_topic,
+    compute_global_max_k,
     embed_sentence_texts,
     find_optimal_k_bic,
     fit_global_sentence_gmm,
@@ -83,7 +86,7 @@ from semantic_chunker import (
     label_sentences_for_corpus_local,
     reduce_embeddings_for_gmm,
 )
-from dataset_paths import (
+from src.data.dataset_paths import (
     anchors_dir,
     comparison_report_json,
     comparison_report_md,
@@ -92,17 +95,18 @@ from dataset_paths import (
     qdrant_db_path,
     raw_chunks_dir,
 )
-from enrichment_layer import EnrichmentResult, enrich_chunk_set, write_anchors_payload
-from indexer import (
+from src.enrichment.enrichment_layer import EnrichmentResult, enrich_chunk_set, write_anchors_payload
+from src.indexing.indexer import (
     DEFAULT_PAYLOAD_FIELDS,
     VECTOR_SOURCE_ANCHOR_QUERIES,
     VECTOR_SOURCE_TEXT,
     extract_anchor_queries_from_chunk,
     index_chunks_to_qdrant,
 )
-from evaluation_framework import (
+from src.evaluation.evaluation_framework import (
     MODE_ALL,
     SUPPORTED_MODES,
+    default_eval_checkpoint_path,
     default_queries_only_collection_name,
     run_ablation_evaluation,
     write_comparison_json,
@@ -119,14 +123,16 @@ logger = logging.getLogger(__name__)
 
 # Per-dataset layout: ``output/<dataset>/ablation/{raw,enriched,anchors}/``.
 _current_dataset: str = "scifact"
-METHODS: dict[str, dict[str, str]] = method_collections(_current_dataset)
+METHODS: dict[str, dict[str, str]] = method_collections(_current_dataset, include_min_size=True)
+# Default ``--methods``: the seven active methods; ``*_min256`` must be requested explicitly.
+DEFAULT_METHODS: list[str] = list(method_collections(_current_dataset))
 
 
 def _configure_dataset(dataset_name: str) -> None:
     """Point path helpers and the method registry at a dataset-scoped output tree."""
     global _current_dataset, METHODS
     _current_dataset = dataset_name
-    METHODS = method_collections(dataset_name)
+    METHODS = method_collections(dataset_name, include_min_size=True)
 
 
 def _raw_path(method: str) -> Path:
@@ -144,32 +150,51 @@ def _anchors_path(method: str) -> Path:
 def _raw_chunk_method(method: str) -> str:
     """Map ablation methods that share identical chunking to one raw-chunk key.
 
-    ``semantic_gmm_local`` is intentionally *not* mapped onto ``semantic_gmm``:
-    local per-document GMM produces different boundaries and must keep its own
-    raw-chunk artefact.
+    Global-GMM methods (``semantic_gmm_multi``, ``semantic_gmm_multi_forced``,
+    ``semantic_gmm_entities``) all reuse the single global GMM cut, keyed by
+    ``semantic_gmm_multi``. The per-document/local methods
+    (``semantic_gmm_local_multi``, ``semantic_gmm_local_multi_forced``) reuse
+    the local GMM cut, keyed by ``semantic_gmm_local_multi``. The ``*_forced``
+    variants therefore never recompute a GMM; they reuse the selective variant's
+    raw chunks and only differ in enrichment (forced topic-anchor coverage).
     """
     if method in (
-        "semantic_gmm_forced",
-        "semantic_gmm_multi",
+        "semantic_gmm_multi_forced",
         "semantic_gmm_entities",
     ):
-        return "semantic_gmm"
+        return "semantic_gmm_multi"
+    if method == "semantic_gmm_local_multi_forced":
+        return "semantic_gmm_local_multi"
     return method
 
 
 def _force_topic_anchors_for_method(method: str) -> bool:
     """True when enrichment must guarantee 100% topic-id anchor coverage."""
-    return method == "semantic_gmm_forced"
+    return method in (
+        "semantic_gmm_multi_forced",
+        "semantic_gmm_local_multi_forced",
+    )
 
 
-# Number of anchor queries generated per global topic. The multi-query variant
-# requests N=3 diverse styles; every other method keeps the single-query default.
+# Number of anchor queries generated per global topic. The multi-query variants
+# request N=3 diverse styles; every other method keeps the single-query default.
 MULTI_QUERY_N = 3
+
+# The four N=3 multi-query GMM methods (global/local x selective/forced).
+_MULTI_QUERY_METHODS = frozenset(
+    {
+        "semantic_gmm_multi",
+        "semantic_gmm_multi_forced",
+        "semantic_gmm_local_multi",
+        "semantic_gmm_local_multi_forced",
+        "semantic_gmm_multi_min256",
+    }
+)
 
 
 def _n_anchor_queries_for_method(method: str) -> int:
-    """Anchor queries per topic: 3 for the multi-query variant, else 1."""
-    return MULTI_QUERY_N if method == "semantic_gmm_multi" else 1
+    """Anchor queries per topic: 3 for the N=3 multi-query variants, else 1."""
+    return MULTI_QUERY_N if method in _MULTI_QUERY_METHODS else 1
 
 
 def _anchor_strategy_for_method(method: str) -> str:
@@ -236,6 +261,7 @@ def chunk_llm_boundary(
     model_name: str = LLM_MODEL_NAME,
     threshold: float = BOUNDARY_SIMILARITY_THRESHOLD,
     embedding_model: Optional[SentenceTransformer] = None,
+    enforce_min_tokens: bool = False,
 ) -> list[dict[str, Any]]:
     """Method B: embedding-based semantic boundary chunker.
 
@@ -259,6 +285,7 @@ def chunk_llm_boundary(
         min_tokens=min_tokens,
         max_tokens=max_tokens,
         lookback=lookback,
+        enforce_min_tokens=enforce_min_tokens,
     )
     out = [_chunk_to_dict(c) for c in chunks]
     _save_chunks(out_path, out)
@@ -271,6 +298,7 @@ def chunk_semantic_gmm(
     min_tokens: int = MIN_TOKENS,
     max_tokens: int = MAX_TOKENS,
     embedding_model: Optional[SentenceTransformer] = None,
+    enforce_min_tokens: bool = False,
 ) -> list[dict[str, Any]]:
     """Method C: our custom semantic-GMM chunker (sentence-level boundaries).
 
@@ -287,7 +315,8 @@ def chunk_semantic_gmm(
         _save_chunks(out_path, [])
         return []
     reduced = reduce_embeddings_for_gmm(embeddings, n_components=GMM_PCA_N_COMPONENTS)
-    optimal_k = find_optimal_k_bic(reduced, max_k=MAX_GLOBAL_TOPICS, min_k=MIN_GLOBAL_K)
+    global_max_k = compute_global_max_k(int(reduced.shape[0]))
+    optimal_k = find_optimal_k_bic(reduced, max_k=global_max_k, min_k=MIN_GLOBAL_K)
     _gmm, labels = fit_global_sentence_gmm(reduced, optimal_k)
     topics_per_doc: list[list[int]] = []
     cursor = 0
@@ -300,6 +329,7 @@ def chunk_semantic_gmm(
         topics_per_doc,
         min_tokens=min_tokens,
         max_tokens=max_tokens,
+        enforce_min_tokens=enforce_min_tokens,
     )
     out = [_chunk_to_dict(c) for c in chunks]
     _save_chunks(out_path, out)
@@ -339,14 +369,17 @@ def chunk_semantic_gmm_local(
     return out
 
 
+# Routing for the seven active methods only. The base chunkers
+# (``chunk_semantic_gmm`` / ``chunk_semantic_gmm_local``) stay intact because the
+# multi-query variants depend on them; the archived N=1 methods are gone.
 CHUNKING_DISPATCH = {
     "fixed_token": chunk_fixed_token,
     "llm_boundary": chunk_llm_boundary,
-    "semantic_gmm": chunk_semantic_gmm,
-    "semantic_gmm_forced": chunk_semantic_gmm,
     "semantic_gmm_multi": chunk_semantic_gmm,
+    "semantic_gmm_multi_forced": chunk_semantic_gmm,
     "semantic_gmm_entities": chunk_semantic_gmm,
-    "semantic_gmm_local": chunk_semantic_gmm_local,
+    "semantic_gmm_local_multi": chunk_semantic_gmm_local,
+    "semantic_gmm_local_multi_forced": chunk_semantic_gmm_local,
 }
 
 
@@ -370,13 +403,21 @@ def run_chunking_stage(
             raw_by_key[chunk_method] = chunk_llm_boundary(
                 documents, path, embedding_model=embedding_model,
             )
-        elif chunk_method == "semantic_gmm":
+        elif chunk_method == "semantic_gmm_multi":
             raw_by_key[chunk_method] = chunk_semantic_gmm(
                 documents, path, embedding_model=embedding_model,
             )
-        elif chunk_method == "semantic_gmm_local":
+        elif chunk_method == "semantic_gmm_local_multi":
             raw_by_key[chunk_method] = chunk_semantic_gmm_local(
                 documents, path, embedding_model=embedding_model,
+            )
+        elif chunk_method == "llm_boundary_min256":
+            raw_by_key[chunk_method] = chunk_llm_boundary(
+                documents, path, embedding_model=embedding_model, enforce_min_tokens=True,
+            )
+        elif chunk_method == "semantic_gmm_multi_min256":
+            raw_by_key[chunk_method] = chunk_semantic_gmm(
+                documents, path, embedding_model=embedding_model, enforce_min_tokens=True,
             )
         else:
             raise ValueError(f"Unknown chunking method: {chunk_method!r}")
@@ -412,9 +453,13 @@ def run_enrichment_stage(
     embedding_model: Optional[SentenceTransformer] = None,
     use_llm: bool = True,
     k_min: int = MIN_GLOBAL_K,
-    k_max: int = MAX_GLOBAL_TOPICS,
+    k_max: int | None = None,
 ) -> dict[str, EnrichmentResult]:
-    """Apply :func:`enrich_chunk_set` to each method's raw chunks."""
+    """Apply :func:`enrich_chunk_set` to each method's raw chunks.
+
+    ``k_max=None`` defers to :func:`enrich_chunk_set`, which derives the BIC
+    upper bound dynamically from the number of chunk sentences.
+    """
     enriched_by_method: dict[str, EnrichmentResult] = {}
     if embedding_model is None:
         embedding_model = SentenceTransformer(EMBEDDING_MODEL_NAME)
@@ -617,6 +662,11 @@ def run_evaluation_stage(
     random_seed: int = 42,
     rerank_model: str | None = None,
     rerank_candidates: int = 40,
+    checkpoint_path: str | None = None,
+    report_json_path: str | None = None,
+    report_md_path: str | None = None,
+    report_metadata: dict | None = None,
+    reset_checkpoint: bool = False,
 ) -> list:
     """Run the ablation matrix (dense_only / hybrid / queries_only) for the methods."""
     collections = [METHODS[m]["collection"] for m in methods]
@@ -639,6 +689,11 @@ def run_evaluation_stage(
         rerank_model=rerank_model,
         rerank_candidates=rerank_candidates,
         queries_only_collection_map=queries_only_map,
+        checkpoint_path=checkpoint_path,
+        report_json_path=report_json_path,
+        report_md_path=report_md_path,
+        report_metadata=report_metadata,
+        reset_checkpoint=reset_checkpoint,
     )
     return summaries
 
@@ -730,8 +785,11 @@ def main() -> None:
     parser.add_argument(
         "--methods",
         nargs="+",
-        default=list(METHODS.keys()),
-        help="Methods to include (default: all four)",
+        default=list(DEFAULT_METHODS),
+        help=(
+            "Methods to include (default: all seven active methods; the "
+            "*_min256 variants must be listed explicitly)"
+        ),
     )
     parser.add_argument(
         "--db-path",
@@ -808,6 +866,14 @@ def main() -> None:
     )
     parser.add_argument("--skip-evaluation", action="store_true",
                         help="Stop before the evaluation stage.")
+    parser.add_argument(
+        "--reset-eval-checkpoint",
+        action="store_true",
+        help=(
+            "Delete output/<dataset>/eval_checkpoint.json and re-run every "
+            "eval cell instead of resuming."
+        ),
+    )
 
     args = parser.parse_args()
     methods = _validate_methods(args.methods)
@@ -875,22 +941,6 @@ def main() -> None:
         logger.info("Skipping 3x3 evaluation per --skip-evaluation; pipeline done.")
         return
 
-    summaries = run_evaluation_stage(
-        methods=methods,
-        dataset_name=args.dataset,
-        db_path=args.db_path,
-        document_limit=args.limit,
-        sample_size=args.sample_size,
-        top_k=args.top_k,
-        mode=args.mode,
-        random_seed=args.seed,
-        rerank_model=args.rerank_model,
-        rerank_candidates=args.rerank_candidates,
-    )
-    if not summaries:
-        print("Ablation evaluation produced no results.")
-        return
-
     metadata = {
         "dataset": args.dataset,
         "methods": methods,
@@ -903,6 +953,27 @@ def main() -> None:
         "boundary_similarity_threshold": BOUNDARY_SIMILARITY_THRESHOLD,
         "anchor_llm_model": ANCHOR_LLM_MODEL_NAME,
     }
+    summaries = run_evaluation_stage(
+        methods=methods,
+        dataset_name=args.dataset,
+        db_path=args.db_path,
+        document_limit=args.limit,
+        sample_size=args.sample_size,
+        top_k=args.top_k,
+        mode=args.mode,
+        random_seed=args.seed,
+        rerank_model=args.rerank_model,
+        rerank_candidates=args.rerank_candidates,
+        checkpoint_path=str(default_eval_checkpoint_path(args.comparison_json)),
+        report_json_path=args.comparison_json,
+        report_md_path=args.comparison_md,
+        report_metadata=metadata,
+        reset_checkpoint=args.reset_eval_checkpoint,
+    )
+    if not summaries:
+        print("Ablation evaluation produced no results.")
+        return
+
     auxiliary = build_auxiliary_stats(methods, enriched_chunks_by_method, chosen_k_by_method)
 
     write_comparison_json(summaries, args.comparison_json, extra_metadata=metadata)

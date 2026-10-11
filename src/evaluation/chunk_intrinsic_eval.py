@@ -13,7 +13,6 @@ import argparse
 import json
 import logging
 import statistics
-import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Optional
@@ -22,8 +21,7 @@ import numpy as np
 from sentence_transformers import SentenceTransformer
 from sklearn.metrics.pairwise import cosine_similarity
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from semantic_chunker import (
+from src.chunking.semantic_chunker import (
     EMBEDDING_MODEL_NAME,
     _count_tokens,
     split_document_into_sentences,

@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import sys
 from pathlib import Path
 from typing import Any
 
@@ -27,8 +26,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 import seaborn as sns
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from dataset_paths import comparison_report_json, normalize_dataset_name, output_root
+from src.data.dataset_paths import comparison_report_json, normalize_dataset_name, output_root
 
 # Base collection suffixes (chunking methods) and retrieval modes in the 4x3 ablation matrix.
 COLLECTION_SUFFIXES: tuple[str, ...] = (

@@ -13,7 +13,7 @@ from typing import Any
 
 import tiktoken
 
-from semantic_chunker import _count_tokens
+from src.chunking.semantic_chunker import _count_tokens
 
 logger = logging.getLogger(__name__)
 

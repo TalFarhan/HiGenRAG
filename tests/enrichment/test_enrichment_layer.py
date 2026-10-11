@@ -4,13 +4,13 @@ Phase 2 (SDD) tests for the ``semantic_gmm_multi`` ablation variant. These
 lock the behavior of ``validate_anchor_queries`` BEFORE it is implemented, so
 they are expected to fail until the helper is added.
 
-Contract under test (see ``spec_multi_query.md`` section 4):
+Contract under test (see ``specs/spec_multi_query.md`` section 4):
 
 ``validate_anchor_queries(value)`` is the single authority that coerces /
 validates a chunk's ``anchor_queries`` into a clean ``List[str]`` at the
 enrichment boundary (``enrich_chunk_set``) and is reused by the indexer's
 payload builder. It is defined in the lightweight, dependency-free module
-``src/anchor_query_utils.py`` so both the enrichment layer and the indexer can
+``src/enrichment/anchor_query_utils.py`` so both the enrichment layer and the indexer can
 import it without pulling heavy ML dependencies.
 
 Rules:
@@ -25,18 +25,9 @@ Rules:
 
 from __future__ import annotations
 
-import sys
-from pathlib import Path
-
 import pytest
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
-SRC_DIR = REPO_ROOT / "src"
-for _p in (REPO_ROOT, SRC_DIR):
-    if str(_p) not in sys.path:
-        sys.path.insert(0, str(_p))
-
-from anchor_query_utils import (  # noqa: E402
+from src.enrichment.anchor_query_utils import (
     FALLBACK_ANCHOR_QUERY,
     validate_anchor_queries,
 )

@@ -8,7 +8,7 @@ window, LLM boundary, or our custom semantic chunker).
 
 Public API
 ----------
-``enrich_chunk_set(chunks, k_min=3, k_max=20, ...) -> EnrichmentResult``
+``enrich_chunk_set(chunks, k_min=3, k_max=None, ...) -> EnrichmentResult``
     Embed every chunk's constituent sentences, run PCA -> BIC -> GMM to
     discover global topics, derive a majority topic per chunk, extract core
     sentences per topic, generate one anchor query per topic via Groq, and
@@ -31,7 +31,6 @@ is always a list of dicts so downstream stages can serialise with
 from __future__ import annotations
 
 import logging
-import sys
 from dataclasses import asdict, is_dataclass
 from pathlib import Path
 from typing import Any, Optional, Sequence
@@ -39,22 +38,21 @@ from typing import Any, Optional, Sequence
 import numpy as np
 from sentence_transformers import SentenceTransformer
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from semantic_chunker import (
+from src.chunking.semantic_chunker import (
     EMBEDDING_DIM,
     EMBEDDING_MODEL_NAME,
-    MAX_GLOBAL_TOPICS,
     MIN_GLOBAL_K,
     _count_tokens,
     collect_core_sentences_per_topic,
+    compute_global_max_k,
     enrich_chunks_with_bertopic,
     find_optimal_k_bic,
     fit_global_sentence_gmm,
     reduce_embeddings_for_gmm,
     split_document_into_sentences,
 )
-from anchor_query_utils import validate_anchor_queries
-from generative_threading import (
+from src.enrichment.anchor_query_utils import validate_anchor_queries
+from src.enrichment.generative_threading import (
     ANCHOR_QUERY_STYLES_MULTI,
     ANCHOR_STRATEGY_STYLE,
     associate_queries_to_chunks,
@@ -186,7 +184,7 @@ def _majority_topic(labels: list[int]) -> int:
 def enrich_chunk_set(
     chunks: list[Any],
     k_min: int = MIN_GLOBAL_K,
-    k_max: int = MAX_GLOBAL_TOPICS,
+    k_max: int | None = None,
     embedding_model: Optional[SentenceTransformer] = None,
     use_llm: bool = True,
     pca_components: Optional[int] = None,
@@ -218,8 +216,12 @@ def enrich_chunk_set(
     ----------
     chunks : list
         Input chunks (dataclass instances or dicts).
-    k_min, k_max : int
-        BIC search bounds for the number of global topics.
+    k_min : int
+        Lower BIC search bound for the number of global topics.
+    k_max : int or None
+        Upper BIC search bound. When ``None`` (default) it is derived
+        dynamically from the number of chunk sentences via
+        :func:`compute_global_max_k`.
     embedding_model : SentenceTransformer or None
         Pre-loaded model; loaded on demand if omitted.
     use_llm : bool
@@ -316,7 +318,8 @@ def enrich_chunk_set(
         if pca_components is None
         else reduce_embeddings_for_gmm(embeddings, n_components=pca_components)
     )
-    optimal_k = find_optimal_k_bic(reduced, max_k=k_max, min_k=k_min)
+    effective_k_max = compute_global_max_k(int(reduced.shape[0])) if k_max is None else int(k_max)
+    optimal_k = find_optimal_k_bic(reduced, max_k=effective_k_max, min_k=k_min)
     _gmm, sentence_labels = fit_global_sentence_gmm(reduced, optimal_k)
 
     # 5. Majority-vote per chunk.

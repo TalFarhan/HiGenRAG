@@ -11,7 +11,6 @@ from __future__ import annotations
 import argparse
 import json
 import logging
-import sys
 from dataclasses import dataclass, field, asdict
 from pathlib import Path
 from typing import Optional
@@ -22,8 +21,7 @@ from hdbscan import HDBSCAN
 from sentence_transformers import SentenceTransformer
 from sklearn.feature_extraction.text import CountVectorizer, TfidfVectorizer
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from semantic_chunker import Chunk, EMBEDDING_MODEL_NAME
+from src.chunking.semantic_chunker import Chunk, EMBEDDING_MODEL_NAME
 
 logger = logging.getLogger(__name__)
 

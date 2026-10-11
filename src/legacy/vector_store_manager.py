@@ -12,7 +12,6 @@ from __future__ import annotations
 import argparse
 import json
 import logging
-import sys
 import uuid
 from dataclasses import asdict
 from pathlib import Path
@@ -30,8 +29,7 @@ from qdrant_client.models import (
 )
 from sentence_transformers import SentenceTransformer
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from semantic_chunker import EMBEDDING_DIM, EMBEDDING_MODEL_NAME
+from src.chunking.semantic_chunker import EMBEDDING_DIM, EMBEDDING_MODEL_NAME
 
 logger = logging.getLogger(__name__)
 

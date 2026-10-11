@@ -10,18 +10,18 @@ from sentence_transformers import SentenceTransformer
 from sklearn.metrics.pairwise import cosine_similarity
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "src"))
+sys.path.insert(0, str(ROOT))
 
-from anchor_query_utils import sanitize_anchor_query_list  # noqa: E402
-from generative_threading import (  # noqa: E402
+from src.enrichment.anchor_query_utils import sanitize_anchor_query_list  # noqa: E402
+from src.enrichment.generative_threading import (  # noqa: E402
     associate_queries_to_chunks,
     embed_texts,
     flexible_top_k_chunk_indices,
     resolve_association_thresholds,
 )
-from semantic_chunker import EMBEDDING_MODEL_NAME  # noqa: E402
+from src.chunking.semantic_chunker import EMBEDDING_MODEL_NAME  # noqa: E402
 
-METHOD = "semantic_gmm"
+METHOD = "semantic_gmm_multi"
 DATASET = "topiocqa"
 OUT = ROOT / "output" / DATASET / "ablation"
 

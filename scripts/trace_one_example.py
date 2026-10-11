@@ -247,8 +247,8 @@ def _print_retrieval(example: dict, top_k: int) -> None:
         from qdrant_client import QdrantClient
         from sentence_transformers import SentenceTransformer
 
-        from src.retrieval_engine import RetrievalEngine
-        from src.semantic_chunker import EMBEDDING_MODEL_NAME
+        from src.legacy.retrieval_engine import RetrievalEngine
+        from src.chunking.semantic_chunker import EMBEDDING_MODEL_NAME
     except Exception as exc:
         print(f"Retrieval dependencies are unavailable: {exc}")
         print()

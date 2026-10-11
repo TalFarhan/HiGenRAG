@@ -12,7 +12,6 @@ from __future__ import annotations
 
 import argparse
 import logging
-import sys
 import uuid
 from pathlib import Path
 
@@ -23,8 +22,7 @@ from qdrant_client import QdrantClient
 from qdrant_client.models import Distance, PointStruct, VectorParams
 from sentence_transformers import SentenceTransformer
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from semantic_chunker import EMBEDDING_DIM, EMBEDDING_MODEL_NAME
+from src.chunking.semantic_chunker import EMBEDDING_DIM, EMBEDDING_MODEL_NAME
 
 logger = logging.getLogger(__name__)
 
@@ -44,14 +42,14 @@ BATCH_UPSERT_SIZE = 64
 
 def _get_evidence_doc_ids(dataset_name: str) -> set[str]:
     """Extract all doc_ids that have positive relevance in the evaluation qrels."""
-    from dataset_loader import get_evidence_doc_ids
+    from src.data.dataset_loader import get_evidence_doc_ids
 
     return get_evidence_doc_ids(dataset_name)
 
 
 def load_corpus(dataset_name: str = DATASET_NAME, limit: int | None = DOCUMENT_LIMIT) -> list[dict]:
     """Load corpus filtered to documents that have evidence in the golden set."""
-    from dataset_loader import load_corpus as _load_corpus_unified
+    from src.data.dataset_loader import load_corpus as _load_corpus_unified
 
     return _load_corpus_unified(dataset_name, limit=limit)
 

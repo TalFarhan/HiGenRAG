@@ -13,9 +13,9 @@ from pathlib import Path
 
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from dataset_paths import ablation_dir, method_collections, normalize_dataset_name
+from src.data.dataset_paths import ablation_dir, method_collections, normalize_dataset_name
 
 DEFAULT_METHODS = tuple(method_collections("topiocqa").keys())
 

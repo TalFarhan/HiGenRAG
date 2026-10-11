@@ -9,7 +9,6 @@ import argparse
 import json
 import logging
 import re
-import sys
 import time
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -23,14 +22,13 @@ import numpy as np
 from sentence_transformers import SentenceTransformer
 from sklearn.metrics.pairwise import cosine_similarity
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from anchor_query_utils import (
+from src.enrichment.anchor_query_utils import (
     FALLBACK_ANCHOR_QUERY,
     clean_anchor_query,
     extract_llm_response_text,
 )
-from dataset_paths import normalize_dataset_name
-from semantic_chunker import EMBEDDING_MODEL_NAME
+from src.data.dataset_paths import normalize_dataset_name
+from src.chunking.semantic_chunker import EMBEDDING_MODEL_NAME
 
 logger = logging.getLogger(__name__)
 
@@ -188,7 +186,13 @@ class ThreadedChunk:
 # place in the pipeline where the Groq API is invoked – the chunking
 # stage was migrated to a fully local embedding-based detector to save
 # API tokens. See ``src/llm_chunker.py`` for the new chunker.
-ANCHOR_LLM_MODEL_NAME = "qwen/qwen3-32b"
+# ANCHOR_LLM_MODEL_NAME = "qwen/qwen3-32b"
+ANCHOR_LLM_MODEL_NAME = "qwen/qwen3.6-27b"
+# Qwen3.6 thinks by default. The Qwen3 ``/no_think`` prompt prefix is ignored
+# on 3.6, so Groq must be told ``reasoning_effort="none"`` or the 256-token
+# budget is spent on CoT and ``clean_anchor_query`` yields FALLBACK_QUERY.
+ANCHOR_LLM_REASONING_EFFORT = "none"
+
 ANCHOR_LLM_MAX_RETRIES = 5
 ANCHOR_LLM_RETRY_BASE_DELAY_SEC = 2.0
 
@@ -225,34 +229,45 @@ _ANCHOR_STYLE_DEFINITIONS: dict[str, str] = {
 }
 
 
+def _make_anchor_chat_groq(*, max_tokens: int, temperature: float) -> Any:
+    """Build the Groq chat client used by every anchor-query chain."""
+    from langchain_groq import ChatGroq
+
+    return ChatGroq(
+        model=ANCHOR_LLM_MODEL_NAME,
+        temperature=temperature,
+        max_tokens=max_tokens,
+        reasoning_effort=ANCHOR_LLM_REASONING_EFFORT,
+    )
+
+
 def _build_anchor_entities_chain():
     """Construct the entity-driven Chain-of-Thought chain (semantic_gmm_entities).
 
     The chain instructs the model to reason in two explicit steps: first extract
-    the core financial/economic entities grounded in the source sentences, then
-    write exactly one targeted anchor query per extracted entity. It returns a
-    JSON array of ``{"entity", "query"}`` objects so the generator can flatten
-    the per-topic query list with the same parser used by the multi-style path.
+    the core entities/concepts grounded in the source sentences, then write
+    exactly one targeted anchor query per extracted entity. It returns a JSON
+    array of ``{"entity", "query"}`` objects so the generator can flatten the
+    per-topic query list with the same parser used by the multi-style path.
+
+    The prompt is domain-agnostic so it works across datasets (scientific,
+    financial, encyclopedic, etc.); entities are whatever salient concepts are
+    actually present in the given source sentences.
     """
     from langchain_core.prompts import ChatPromptTemplate
-    from langchain_groq import ChatGroq
 
-    llm = ChatGroq(
-        model=ANCHOR_LLM_MODEL_NAME,
-        temperature=0.4,
-        max_tokens=512,
-    )
+    llm = _make_anchor_chat_groq(max_tokens=512, temperature=0.4)
     prompt = ChatPromptTemplate.from_messages(
         [
             (
                 "system",
-                "You are a financial-domain search query writer. For a fixed global "
-                "research topic you work in two steps: (1) identify the core financial "
-                "or economic entities present in the given source sentences "
-                "(instruments, institutions, metrics, regulations, market events), and "
-                "(2) write exactly one precise, retrieval-friendly search query per "
-                "entity, each grounded in the source sentences. Return ONLY a JSON array "
-                'of objects, each shaped exactly as {{"entity": <entity name>, '
+                "You are a search query writer. For a fixed global research topic you "
+                "work in two steps: (1) identify the core entities or concepts present "
+                "in the given source sentences (e.g. named entities, methods, metrics, "
+                "materials, findings, organizations, events — whatever is salient in the "
+                "text), and (2) write exactly one precise, retrieval-friendly search "
+                "query per entity, each grounded in the source sentences. Return ONLY a "
+                'JSON array of objects, each shaped exactly as {{"entity": <entity name>, '
                 '"query": <query text>}}. Output no prose, no markdown fences, no '
                 "reasoning, and no XML tags.",
             ),
@@ -262,8 +277,7 @@ def _build_anchor_entities_chain():
                 "Global topic id: {topic_id}\n"
                 "Representative sentences from this topic cluster:\n{core_block}\n\n"
                 "Step 1: Extract between {entities_min} and {entities_max} core "
-                "financial/economic entities explicitly grounded in the sentences "
-                "above.\n"
+                "entities or concepts explicitly grounded in the sentences above.\n"
                 "Step 2: For EACH extracted entity, write exactly ONE highly targeted "
                 "anchor query focused on that entity within this topic.\n\n"
                 "Return ONLY the JSON array:",
@@ -284,14 +298,9 @@ def _build_anchor_llm_chain(
     JSON array of ``{"style", "query"}`` objects, one per requested style.
     """
     from langchain_core.prompts import ChatPromptTemplate
-    from langchain_groq import ChatGroq
 
     if not multi:
-        llm = ChatGroq(
-            model=ANCHOR_LLM_MODEL_NAME,
-            temperature=0.35,
-            max_tokens=256,
-        )
+        llm = _make_anchor_chat_groq(max_tokens=256, temperature=0.35)
         prompt = ChatPromptTemplate.from_messages(
             [
                 (
@@ -318,11 +327,7 @@ def _build_anchor_llm_chain(
         f"- {style}: {_ANCHOR_STYLE_DEFINITIONS.get(style, 'on-topic search query')}"
         for style in styles
     )
-    llm = ChatGroq(
-        model=ANCHOR_LLM_MODEL_NAME,
-        temperature=0.4,
-        max_tokens=512,
-    )
+    llm = _make_anchor_chat_groq(max_tokens=512, temperature=0.4)
     prompt = ChatPromptTemplate.from_messages(
         [
             (
@@ -414,12 +419,14 @@ def generate_anchor_query_llm(
                     "core_block": block,
                 }
             )
-            text = extract_llm_response_text(result)
-            text = clean_anchor_query(text)
+            raw = extract_llm_response_text(result)
+            text = clean_anchor_query(raw)
             text = _normalize_single_line(text)
             if not text or text == FALLBACK_ANCHOR_QUERY:
+                preview = " ".join((raw or "").split())[:240]
                 raise ValueError(
                     f"LLM returned empty or unusable anchor for topic {topic_id}"
+                    f" (raw preview={preview!r})"
                 )
             return text
         except Exception as exc:
@@ -533,8 +540,10 @@ def generate_anchor_queries_multi_llm(
             raw = extract_llm_response_text(result)
             queries = _parse_multi_style_anchor_response(raw)
             if not queries:
+                preview = " ".join((raw or "").split())[:240]
                 raise ValueError(
                     f"LLM returned no usable anchor queries for topic {topic_id}"
+                    f" (raw preview={preview!r})"
                 )
             return queries
         except Exception as exc:
@@ -583,8 +592,10 @@ def generate_anchor_queries_entities_llm(
             raw = extract_llm_response_text(result)
             queries = _parse_multi_style_anchor_response(raw)
             if not queries:
+                preview = " ".join((raw or "").split())[:240]
                 raise ValueError(
                     f"LLM returned no usable entity anchor queries for topic {topic_id}"
+                    f" (raw preview={preview!r})"
                 )
             return queries
         except Exception as exc:
@@ -649,10 +660,42 @@ def generate_global_anchor_queries(
 
     if strategy == ANCHOR_STRATEGY_ENTITIES:
         chain = _build_anchor_llm_chain_with_retry(entities=True)
+        # The standard single-query fallback chain is built lazily so healthy
+        # runs (where entity extraction always succeeds) never pay its init cost.
+        fallback_chain: Any | None = None
         for entry in ordered:
             tid = int(entry["topic_id"])
             core = list(entry.get("core_sentences") or [])
-            for query in generate_anchor_queries_entities_llm(tid, core, chain):
+            try:
+                topic_queries = generate_anchor_queries_entities_llm(tid, core, chain)
+            except Exception as entity_exc:
+                # A single topic failure (persistent empty output, JSON parse
+                # error, or exception) must never abort the whole batch pipeline.
+                # Fall back to the standard single-query anchor for this topic.
+                logger.warning(
+                    "Entity extraction failed for topic %s after %d attempts, "
+                    "falling back to standard single-query anchor.",
+                    tid,
+                    ANCHOR_LLM_MAX_RETRIES,
+                )
+                logger.debug(
+                    "Entity extraction failure detail for topic %s: %s", tid, entity_exc
+                )
+                try:
+                    if fallback_chain is None:
+                        fallback_chain = _build_anchor_llm_chain_with_retry()
+                    topic_queries = [generate_anchor_query_llm(tid, core, fallback_chain)]
+                except Exception as fallback_exc:
+                    # Fallback also failed: skip this topic gracefully while
+                    # letting the loop continue over the remaining topics.
+                    logger.warning(
+                        "Fallback single-query anchor also failed for topic %s; "
+                        "skipping this topic. Detail: %s",
+                        tid,
+                        fallback_exc,
+                    )
+                    topic_queries = []
+            for query in topic_queries:
                 texts.append(query)
                 topic_ids.append(tid)
         return texts, topic_ids, len(ordered)
@@ -772,8 +815,8 @@ def associate_queries_to_chunks(
 ) -> dict[int, list[dict[str, Any]]]:
     """Map each chunk index to anchor queries via optional topic-id baseline + flexible top-K.
 
-    When ``force_topic_anchors`` is False (selective / ``semantic_gmm``), only the
-    cosine flexible top-K pass runs. When True (``semantic_gmm_forced``), each chunk
+    When ``force_topic_anchors`` is False (selective variants), only the cosine
+    flexible top-K pass runs. When True (the ``*_forced`` variants), each chunk
     also receives its GMM majority ``topic_id`` anchor before the top-K extras.
     """
     q_emb = embed_texts(anchor_queries, embedding_model)

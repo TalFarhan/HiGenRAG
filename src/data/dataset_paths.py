@@ -9,14 +9,17 @@ from __future__ import annotations
 
 from pathlib import Path
 
-# Base collection names for the 3x3 ablation chunking methods (unprefixed).
+# Base collection names for the 7 active ablation chunking methods (unprefixed).
+# The active matrix is: fixed_token, llm_boundary, and the four N=3 multi-query
+# GMM variants (global/local x selective/forced) plus the entity-anchor variant.
+# Legacy N=1 GMM collection names live in ``src/pipeline/archive_methods.py``.
 COLLECTION_FIXED_TOKEN = "fixed_token"
 COLLECTION_LLM_CHUNKS = "llm_chunks"
-COLLECTION_ENRICHED_CHUNKS = "enriched_chunks"
-COLLECTION_ENRICHED_CHUNKS_FORCED = "enriched_chunks_forced"
 COLLECTION_ENRICHED_CHUNKS_MULTI = "enriched_chunks_multi"
+COLLECTION_ENRICHED_CHUNKS_MULTI_FORCED = "enriched_chunks_multi_forced"
+COLLECTION_ENRICHED_CHUNKS_LOCAL_MULTI = "enriched_chunks_local_multi"
+COLLECTION_ENRICHED_CHUNKS_LOCAL_MULTI_FORCED = "enriched_chunks_local_multi_forced"
 COLLECTION_ENRICHED_CHUNKS_ENTITIES = "enriched_chunks_entities"
-COLLECTION_ENRICHED_CHUNKS_LOCAL = "enriched_chunks_local"
 
 # Legacy names kept for reading older on-disk artefacts.
 COLLECTION_BASELINE_CHAR = "baseline_char"
@@ -27,11 +30,21 @@ QUERIES_ONLY_COLLECTION_SUFFIX = "_queries_only"
 METHOD_COLLECTION_KEYS: dict[str, str] = {
     "fixed_token": COLLECTION_FIXED_TOKEN,
     "llm_boundary": COLLECTION_LLM_CHUNKS,
-    "semantic_gmm": COLLECTION_ENRICHED_CHUNKS,
-    "semantic_gmm_forced": COLLECTION_ENRICHED_CHUNKS_FORCED,
     "semantic_gmm_multi": COLLECTION_ENRICHED_CHUNKS_MULTI,
+    "semantic_gmm_multi_forced": COLLECTION_ENRICHED_CHUNKS_MULTI_FORCED,
+    "semantic_gmm_local_multi": COLLECTION_ENRICHED_CHUNKS_LOCAL_MULTI,
+    "semantic_gmm_local_multi_forced": COLLECTION_ENRICHED_CHUNKS_LOCAL_MULTI_FORCED,
     "semantic_gmm_entities": COLLECTION_ENRICHED_CHUNKS_ENTITIES,
-    "semantic_gmm_local": COLLECTION_ENRICHED_CHUNKS_LOCAL,
+}
+
+# Opt-in variants that enforce the 256-token chunk minimum. They are kept out of
+# the active matrix so default runs and existing reports are unchanged.
+COLLECTION_LLM_CHUNKS_MIN256 = "llm_chunks_min256"
+COLLECTION_ENRICHED_CHUNKS_MULTI_MIN256 = "enriched_chunks_multi_min256"
+
+MIN_SIZE_METHOD_COLLECTION_KEYS: dict[str, str] = {
+    "llm_boundary_min256": COLLECTION_LLM_CHUNKS_MIN256,
+    "semantic_gmm_multi_min256": COLLECTION_ENRICHED_CHUNKS_MULTI_MIN256,
 }
 
 
@@ -96,20 +109,36 @@ def queries_only_collection_name(dataset_name: str, base_collection: str) -> str
     )
 
 
-def method_collections(dataset_name: str) -> dict[str, dict[str, str]]:
-    """Return METHODS-style registry with dataset-prefixed Qdrant collection names."""
+def method_collections(
+    dataset_name: str, include_min_size: bool = False
+) -> dict[str, dict[str, str]]:
+    """Return METHODS-style registry with dataset-prefixed Qdrant collection names.
+
+    ``include_min_size`` adds the opt-in ``*_min256`` variants.
+    """
     slug = normalize_dataset_name(dataset_name)
     out: dict[str, dict[str, str]] = {}
     labels = {
         "fixed_token": "Fixed-size token (512 / 10% overlap)",
         "llm_boundary": "Local semantic boundary (embedding)",
-        "semantic_gmm": "Global semantic GMM (selective anchors)",
-        "semantic_gmm_forced": "Global semantic GMM (forced topic coverage)",
-        "semantic_gmm_multi": "Global semantic GMM (multi-query anchors, N=3)",
+        "semantic_gmm_multi": "Global semantic GMM (multi-query anchors, N=3, selective)",
+        "semantic_gmm_multi_forced": "Global semantic GMM (multi-query anchors, N=3, forced)",
+        "semantic_gmm_local_multi": (
+            "Local semantic GMM (per-document boundaries, multi-query anchors, N=3, selective)"
+        ),
+        "semantic_gmm_local_multi_forced": (
+            "Local semantic GMM (per-document boundaries, multi-query anchors, N=3, forced)"
+        ),
         "semantic_gmm_entities": "Global semantic GMM (entity-driven anchors)",
-        "semantic_gmm_local": "Local semantic GMM (per-document boundaries, global anchors)",
+        "llm_boundary_min256": "Local semantic boundary (embedding, min 256 tokens enforced)",
+        "semantic_gmm_multi_min256": (
+            "Global semantic GMM (multi-query anchors, N=3, selective, min 256 tokens enforced)"
+        ),
     }
-    for method, base in METHOD_COLLECTION_KEYS.items():
+    registry = dict(METHOD_COLLECTION_KEYS)
+    if include_min_size:
+        registry.update(MIN_SIZE_METHOD_COLLECTION_KEYS)
+    for method, base in registry.items():
         collection = prefixed_collection(slug, base)
         out[method] = {
             "label": labels[method],

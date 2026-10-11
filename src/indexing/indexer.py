@@ -29,7 +29,6 @@ from __future__ import annotations
 import argparse
 import json
 import logging
-import sys
 import uuid
 from pathlib import Path
 from typing import Any, Iterable, Optional, Sequence
@@ -48,13 +47,12 @@ from qdrant_client.models import (
 )
 from sentence_transformers import SentenceTransformer
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from anchor_query_utils import (
+from src.enrichment.anchor_query_utils import (
     clean_anchor_query,
     FALLBACK_ANCHOR_QUERY,
     validate_anchor_queries,
 )
-from semantic_chunker import EMBEDDING_DIM, EMBEDDING_MODEL_NAME
+from src.chunking.semantic_chunker import EMBEDDING_DIM, EMBEDDING_MODEL_NAME
 
 logger = logging.getLogger(__name__)
 
@@ -80,7 +78,7 @@ ABLATION_COLLECTIONS: tuple[str, ...] = (
 
 def prefixed_collection_name(dataset_name: str, base_name: str) -> str:
     """Return a dataset-scoped Qdrant collection name (e.g. ``topiocqa_baseline_char``)."""
-    from dataset_paths import prefixed_collection
+    from src.data.dataset_paths import prefixed_collection
 
     return prefixed_collection(dataset_name, base_name)
 

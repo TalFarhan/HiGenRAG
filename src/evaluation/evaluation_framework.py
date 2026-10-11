@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 import random
 import re
 import sys
@@ -22,15 +23,15 @@ import textwrap
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any, Callable
 
 import ir_datasets
 from qdrant_client import QdrantClient
 from qdrant_client.models import FieldCondition, Filter, MatchText
 from sentence_transformers import CrossEncoder, SentenceTransformer
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from indexer import extract_anchor_queries_from_payload, payload_has_anchor_queries
-from semantic_chunker import EMBEDDING_MODEL_NAME
+from src.indexing.indexer import extract_anchor_queries_from_payload, payload_has_anchor_queries
+from src.chunking.semantic_chunker import EMBEDDING_MODEL_NAME
 
 logger = logging.getLogger(__name__)
 
@@ -47,6 +48,9 @@ DOCUMENT_LIMIT: int | None = None
 DEFAULT_CLAIM_SAMPLE_SIZE: int | None = None
 TOP_K = 3
 RANDOM_SEED = 42
+EVAL_CHECKPOINT_FILENAME = "eval_checkpoint.json"
+EVAL_CHECKPOINT_FLUSH_EVERY = 50
+EVAL_CHECKPOINT_VERSION = 1
 RRF_K = 60
 # Weighted RRF: dense (vector) ranks vs lexical / overlap ranks.
 # Lexical signal is heavily down-weighted so it acts as a precise
@@ -126,7 +130,7 @@ def load_indexed_doc_ids(
     limit: int | None = DOCUMENT_LIMIT,
 ) -> set[str]:
     """Return the doc_ids of the evidence-filtered corpus subset."""
-    from dataset_loader import load_indexed_doc_ids as _load_indexed_doc_ids
+    from src.data.dataset_loader import load_indexed_doc_ids as _load_indexed_doc_ids
 
     return _load_indexed_doc_ids(dataset_name, limit=limit)
 
@@ -142,7 +146,7 @@ def load_claims_with_ground_truth(
     dataset_name: str = DATASET_NAME,
 ) -> list[dict]:
     """Load evaluation queries and keep those whose relevant doc is indexed."""
-    from dataset_loader import load_queries_with_ground_truth
+    from src.data.dataset_loader import load_queries_with_ground_truth
 
     return load_queries_with_ground_truth(
         dataset_name,
@@ -587,7 +591,7 @@ def run_evaluation(
     if compare_baseline and BASELINE_COLLECTION not in existing:
         logger.warning(
             "Collection %r missing - skipping baseline metrics. "
-            "Index it with `python -m src.baseline_pipeline` or pass --enriched-only.",
+            "Index it with `python -m src.legacy.baseline_pipeline` or pass --enriched-only.",
             BASELINE_COLLECTION,
         )
         compare_baseline = False
@@ -1083,6 +1087,101 @@ class CollectionEvalSummary:
     effective_collection: str = ""
 
 
+def default_eval_checkpoint_path(report_json_path: str | Path) -> Path:
+    """Place ``eval_checkpoint.json`` next to the comparison JSON report."""
+    return Path(report_json_path).expanduser().resolve().parent / EVAL_CHECKPOINT_FILENAME
+
+
+def eval_run_fingerprint(
+    dataset_name: str,
+    sample_size: int | None,
+    random_seed: int,
+    top_k: int,
+    claims: list[dict],
+) -> dict[str, Any]:
+    """Identify a claim set so a checkpoint is never resumed for a different run."""
+    return {
+        "dataset": dataset_name,
+        "sample_size": sample_size,
+        "random_seed": random_seed,
+        "top_k": top_k,
+        "n_claims": len(claims),
+        "first_claim_id": claims[0]["claim_id"] if claims else None,
+        "last_claim_id": claims[-1]["claim_id"] if claims else None,
+    }
+
+
+def empty_eval_checkpoint(fingerprint: dict[str, Any]) -> dict[str, Any]:
+    """Return a fresh checkpoint payload for ``fingerprint``."""
+    return {
+        "version": EVAL_CHECKPOINT_VERSION,
+        "fingerprint": fingerprint,
+        "completed": [],
+        "in_progress": None,
+    }
+
+
+def _atomic_write_json(path: Path, payload: dict[str, Any], *, indent: int | None = None) -> None:
+    """Write JSON via a temp file then replace, so a crash cannot leave a half-written file."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(path.name + ".tmp")
+    tmp.write_text(
+        json.dumps(payload, ensure_ascii=False, indent=indent) + "\n",
+        encoding="utf-8",
+    )
+    os.replace(tmp, path)
+
+
+def load_eval_checkpoint(path: Path, fingerprint: dict[str, Any]) -> dict[str, Any]:
+    """Load a checkpoint if it matches ``fingerprint``; otherwise start empty."""
+    if not path.is_file():
+        return empty_eval_checkpoint(fingerprint)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        logger.warning(
+            "Could not read eval checkpoint %s (%s); starting a new checkpoint.",
+            path,
+            exc,
+        )
+        return empty_eval_checkpoint(fingerprint)
+    saved_fp = data.get("fingerprint") or {}
+    if saved_fp != fingerprint:
+        logger.warning(
+            "Eval checkpoint fingerprint mismatch at %s; starting a new checkpoint. saved=%s current=%s",
+            path,
+            saved_fp,
+            fingerprint,
+        )
+        return empty_eval_checkpoint(fingerprint)
+    if not isinstance(data.get("completed"), list):
+        data["completed"] = []
+    data["fingerprint"] = fingerprint
+    data["version"] = EVAL_CHECKPOINT_VERSION
+    return data
+
+
+def save_eval_checkpoint(path: Path, data: dict[str, Any]) -> None:
+    """Atomically persist the eval checkpoint (compact JSON — the file can be large)."""
+    _atomic_write_json(path, data)
+
+
+def in_progress_matches_claims(in_progress: dict[str, Any], claims: list[dict]) -> bool:
+    """True when saved per-claim rows still align with the current claim order."""
+    rows = in_progress.get("detailed_results") or []
+    if len(rows) > len(claims):
+        return False
+    for index, row in enumerate(rows):
+        if str(row.get("claim_id")) != str(claims[index]["claim_id"]):
+            return False
+    return True
+
+
+def _cell_key(collection: str, requested_mode: str) -> tuple[str, str]:
+    """Identity of one ablation matrix cell."""
+    return (collection, requested_mode)
+
+
 def _run_collection_search(
     client: QdrantClient,
     model: SentenceTransformer,
@@ -1157,6 +1256,9 @@ def run_single_collection_evaluation(
     rerank_candidates: int = 40,
     effective_collection_name: str | None = None,
     secondary_collection_name: str | None = None,
+    resume_state: dict[str, Any] | None = None,
+    progress_hook: Callable[[dict[str, Any]], None] | None = None,
+    flush_every: int = EVAL_CHECKPOINT_FLUSH_EVERY,
 ) -> CollectionEvalSummary:
     """Evaluate one (collection, mode) cell of the ablation matrix.
 
@@ -1204,54 +1306,113 @@ def run_single_collection_evaluation(
         effective_mode = MODE_DENSE_ONLY
         fell_back = True
 
-    detailed: list[dict] = []
-    hits = 0
-    mrr_sum = 0.0
-    prec_sum = 0.0
-
-    for idx, claim in enumerate(claims, 1):
-        gt: set[str] = claim["ground_truth_doc_ids"]
-        doc_ids, scores = _run_collection_search(
-            client=client,
-            model=model,
-            collection_name=target_collection,
-            effective_mode=effective_mode,
-            claim_text=claim["text"],
-            top_k=top_k,
-            rerank_candidates=rerank_candidates,
-            cross_encoder=cross_encoder,
-            lexical_query=claim.get("last_turn_text"),
-            secondary_collection_name=secondary_collection_name,
+    resume_ok = bool(
+        resume_state
+        and in_progress_matches_claims(resume_state, claims)
+        and resume_state.get("collection") == collection_name
+        and resume_state.get("requested_mode") == mode
+    )
+    if resume_ok and resume_state is not None:
+        detailed = list(resume_state.get("detailed_results") or [])
+        hits = int(resume_state.get("hits") or 0)
+        mrr_sum = float(resume_state.get("mrr_sum") or 0.0)
+        prec_sum = float(resume_state.get("precision_sum") or 0.0)
+        start_at = len(detailed)
+        logger.info(
+            "Resuming collection=%s mode=%s from claim %d / %d",
+            collection_name,
+            mode,
+            start_at,
+            len(claims),
         )
-        is_hit = _check_hit(gt, doc_ids)
-        if is_hit:
-            hits += 1
-        mrr_sum += reciprocal_rank_score(gt, doc_ids, top_k)
-        prec_sum += precision_at_k_score(gt, doc_ids, top_k)
-
-        detailed.append(
-            {
-                "claim_id": claim["claim_id"],
-                "claim_text": claim["text"],
-                "ground_truth_doc_id": _ground_truth_doc_id_string(gt),
-                "is_hit": is_hit,
-                "hit_rank": _first_relevant_rank(gt, doc_ids, top_k),
-                "top_k_results": [
-                    {"doc_id": d, "score": s} for d, s in zip(doc_ids, scores)
-                ],
-            }
-        )
-
-        if idx % 50 == 0 or idx == len(claims):
-            logger.info(
-                "[%s | %s | search=%s] evaluated %d / %d claims (hits=%d)",
+    else:
+        if resume_state:
+            logger.warning(
+                "Discarding in-progress checkpoint for %s / %s "
+                "(claim order mismatch); restarting this cell.",
                 collection_name,
-                effective_mode,
-                target_collection,
-                idx,
-                len(claims),
-                hits,
+                mode,
             )
+        detailed = []
+        hits = 0
+        mrr_sum = 0.0
+        prec_sum = 0.0
+        start_at = 0
+
+    def _progress_payload() -> dict[str, Any]:
+        return {
+            "collection": collection_name,
+            "requested_mode": mode,
+            "mode": effective_mode,
+            "fell_back_to_dense_only": fell_back,
+            "effective_collection": target_collection,
+            "top_k": top_k,
+            "hits": hits,
+            "mrr_sum": mrr_sum,
+            "precision_sum": prec_sum,
+            "detailed_results": detailed,
+        }
+
+    if progress_hook is not None and start_at == 0:
+        progress_hook(_progress_payload())
+
+    try:
+        for idx, claim in enumerate(claims[start_at:], start_at + 1):
+            gt: set[str] = claim["ground_truth_doc_ids"]
+            doc_ids, scores = _run_collection_search(
+                client=client,
+                model=model,
+                collection_name=target_collection,
+                effective_mode=effective_mode,
+                claim_text=claim["text"],
+                top_k=top_k,
+                rerank_candidates=rerank_candidates,
+                cross_encoder=cross_encoder,
+                lexical_query=claim.get("last_turn_text"),
+                secondary_collection_name=secondary_collection_name,
+            )
+            is_hit = _check_hit(gt, doc_ids)
+            if is_hit:
+                hits += 1
+            mrr_sum += reciprocal_rank_score(gt, doc_ids, top_k)
+            prec_sum += precision_at_k_score(gt, doc_ids, top_k)
+
+            detailed.append(
+                {
+                    "claim_id": claim["claim_id"],
+                    "claim_text": claim["text"],
+                    "ground_truth_doc_id": _ground_truth_doc_id_string(gt),
+                    "is_hit": is_hit,
+                    "hit_rank": _first_relevant_rank(gt, doc_ids, top_k),
+                    "top_k_results": [
+                        {"doc_id": d, "score": s} for d, s in zip(doc_ids, scores)
+                    ],
+                }
+            )
+
+            if idx % flush_every == 0 or idx == len(claims):
+                logger.info(
+                    "[%s | %s | search=%s] evaluated %d / %d claims (hits=%d)",
+                    collection_name,
+                    effective_mode,
+                    target_collection,
+                    idx,
+                    len(claims),
+                    hits,
+                )
+                if progress_hook is not None:
+                    progress_hook(_progress_payload())
+    except (KeyboardInterrupt, SystemExit):
+        if progress_hook is not None:
+            progress_hook(_progress_payload())
+            logger.warning(
+                "Interrupted; flushed checkpoint at %d / %d claims for %s / %s",
+                len(detailed),
+                len(claims),
+                collection_name,
+                mode,
+            )
+        raise
 
     n = len(claims)
     return CollectionEvalSummary(
@@ -1291,6 +1452,12 @@ def run_ablation_evaluation(
     rerank_model: str | None = None,
     rerank_candidates: int = 40,
     queries_only_collection_map: dict[str, str] | None = None,
+    checkpoint_path: str | Path | None = None,
+    report_json_path: str | Path | None = None,
+    report_md_path: str | Path | None = None,
+    report_metadata: dict[str, Any] | None = None,
+    reset_checkpoint: bool = False,
+    flush_every: int = EVAL_CHECKPOINT_FLUSH_EVERY,
 ) -> list[CollectionEvalSummary]:
     """Run the ablation matrix and return one summary per (collection, mode) cell.
 
@@ -1309,6 +1476,10 @@ def run_ablation_evaluation(
     ``queries_only_collection_map`` overrides the default. If the sibling
     collection is missing the queries_only cell is skipped with a clear
     warning so the rest of the matrix still runs.
+
+    When ``checkpoint_path`` or ``report_json_path`` is set, completed cells
+    and in-progress claim batches are flushed to disk so a killed process
+    can resume instead of restarting the matrix.
     """
     if mode not in SUPPORTED_MODES:
         raise ValueError(
@@ -1331,11 +1502,36 @@ def run_ablation_evaluation(
         logger.error("No eligible claims found - aborting ablation.")
         return []
 
-    model = SentenceTransformer(EMBEDDING_MODEL_NAME)
-    cross_encoder: CrossEncoder | None = None
-    if rerank_model:
-        logger.info("Initialising cross-encoder re-ranker: %s", rerank_model)
-        cross_encoder = CrossEncoder(rerank_model)
+    fingerprint = eval_run_fingerprint(
+        dataset_name=dataset_name,
+        sample_size=sample_size,
+        random_seed=random_seed,
+        top_k=top_k,
+        claims=claims,
+    )
+    ckpt_path: Path | None = None
+    if checkpoint_path is not None:
+        ckpt_path = Path(checkpoint_path)
+    elif report_json_path is not None:
+        ckpt_path = default_eval_checkpoint_path(report_json_path)
+
+    if reset_checkpoint and ckpt_path is not None and ckpt_path.is_file():
+        ckpt_path.unlink()
+        logger.info("Removed eval checkpoint %s", ckpt_path.resolve())
+
+    ckpt = empty_eval_checkpoint(fingerprint)
+    if ckpt_path is not None:
+        ckpt = load_eval_checkpoint(ckpt_path, fingerprint)
+        logger.info("Eval checkpoint file: %s", ckpt_path.resolve())
+
+    completed_map: dict[tuple[str, str], CollectionEvalSummary] = {}
+    for cell in ckpt.get("completed") or []:
+        try:
+            summary = _dict_to_summary(cell)
+        except (KeyError, TypeError, ValueError) as exc:
+            logger.warning("Skipping unreadable completed checkpoint cell: %s", exc)
+            continue
+        completed_map[_cell_key(summary.collection, summary.requested_mode)] = summary
 
     queries_only_map = dict(queries_only_collection_map or {})
 
@@ -1350,8 +1546,7 @@ def run_ablation_evaluation(
             )
 
         modes_per_collection = _resolve_modes_for_run(mode)
-
-        summaries: list[CollectionEvalSummary] = []
+        planned: list[tuple[str, str, str, str | None]] = []
         for coll in collections:
             for run_mode in modes_per_collection:
                 secondary: str | None = None
@@ -1369,8 +1564,6 @@ def run_ablation_evaluation(
                         )
                         continue
                 elif run_mode == MODE_DENSE_FUSION:
-                    # Primary search stays on the base collection; the second
-                    # dense signal comes from the anchor-query sibling.
                     effective = coll
                     secondary = queries_only_map.get(
                         coll, default_queries_only_collection_name(coll),
@@ -1386,25 +1579,97 @@ def run_ablation_evaluation(
                         continue
                 else:
                     effective = coll
+                planned.append((coll, run_mode, effective, secondary))
+
+        pending = [
+            item for item in planned
+            if _cell_key(item[0], item[1]) not in completed_map
+        ]
+        model: SentenceTransformer | None = None
+        cross_encoder: CrossEncoder | None = None
+        if pending:
+            model = SentenceTransformer(EMBEDDING_MODEL_NAME)
+            if rerank_model:
+                logger.info("Initialising cross-encoder re-ranker: %s", rerank_model)
+                cross_encoder = CrossEncoder(rerank_model)
+        else:
+            logger.info(
+                "All %d planned eval cells already completed in the checkpoint.",
+                len(planned),
+            )
+
+        def persist_checkpoint() -> None:
+            if ckpt_path is not None:
+                save_eval_checkpoint(ckpt_path, ckpt)
+
+        def persist_reports(current: list[CollectionEvalSummary]) -> None:
+            if not current:
+                return
+            meta = dict(report_metadata or {})
+            meta["checkpoint_cells"] = len(current)
+            if report_json_path is not None:
+                write_comparison_json(current, report_json_path, extra_metadata=meta)
+            if report_md_path is not None:
+                write_comparison_markdown(
+                    current,
+                    report_md_path,
+                    extra_metadata=report_metadata,
+                )
+
+        summaries: list[CollectionEvalSummary] = []
+        for coll, run_mode, effective, secondary in planned:
+            key = _cell_key(coll, run_mode)
+            if key in completed_map:
                 logger.info(
-                    "=== Ablation cell: collection=%s, mode=%s, search=%s ===",
+                    "Skipping completed cell collection=%s mode=%s (loaded from checkpoint)",
                     coll,
                     run_mode,
-                    effective,
                 )
-                summary = run_single_collection_evaluation(
-                    client=client,
-                    model=model,
-                    collection_name=coll,
-                    mode=run_mode,
-                    claims=claims,
-                    top_k=top_k,
-                    cross_encoder=cross_encoder,
-                    rerank_candidates=rerank_candidates,
-                    effective_collection_name=effective,
-                    secondary_collection_name=secondary,
-                )
-                summaries.append(summary)
+                summaries.append(completed_map[key])
+                continue
+
+            logger.info(
+                "=== Ablation cell: collection=%s, mode=%s, search=%s ===",
+                coll,
+                run_mode,
+                effective,
+            )
+            in_prog = ckpt.get("in_progress")
+            resume_state = None
+            if (
+                isinstance(in_prog, dict)
+                and in_prog.get("collection") == coll
+                and in_prog.get("requested_mode") == run_mode
+                and in_progress_matches_claims(in_prog, claims)
+            ):
+                resume_state = in_prog
+
+            def _on_progress(payload: dict[str, Any]) -> None:
+                ckpt["in_progress"] = payload
+                persist_checkpoint()
+
+            assert model is not None
+            summary = run_single_collection_evaluation(
+                client=client,
+                model=model,
+                collection_name=coll,
+                mode=run_mode,
+                claims=claims,
+                top_k=top_k,
+                cross_encoder=cross_encoder,
+                rerank_candidates=rerank_candidates,
+                effective_collection_name=effective,
+                secondary_collection_name=secondary,
+                resume_state=resume_state,
+                progress_hook=_on_progress if ckpt_path is not None else None,
+                flush_every=flush_every,
+            )
+            summaries.append(summary)
+            ckpt["completed"] = [_summary_to_dict(s) for s in summaries]
+            ckpt["in_progress"] = None
+            persist_checkpoint()
+            persist_reports(summaries)
+            completed_map[key] = summary
         return summaries
     finally:
         client.close()
@@ -1436,6 +1701,25 @@ def _summary_to_dict(summary: CollectionEvalSummary) -> dict:
     }
 
 
+def _dict_to_summary(cell: dict) -> CollectionEvalSummary:
+    """Rebuild a cell summary from checkpoint / report JSON."""
+    metrics = cell.get("summary_metrics") or {}
+    return CollectionEvalSummary(
+        collection=str(cell["collection"]),
+        mode=str(cell["mode"]),
+        requested_mode=str(cell.get("requested_mode") or cell["mode"]),
+        fell_back_to_dense_only=bool(cell.get("fell_back_to_dense_only")),
+        total_claims=int(metrics.get("total_claims") or 0),
+        hits=int(metrics.get("hits") or 0),
+        hit_at_k=float(metrics.get("hit_at_k") or 0.0),
+        mrr=float(metrics.get("mrr") or 0.0),
+        precision_at_k=float(metrics.get("precision_at_k") or 0.0),
+        top_k=int(cell.get("top_k") or TOP_K),
+        detailed_results=list(cell.get("detailed_results") or []),
+        effective_collection=str(cell.get("effective_collection") or cell["collection"]),
+    )
+
+
 def write_comparison_json(
     summaries: list[CollectionEvalSummary],
     path: str | Path = DEFAULT_COMPARISON_JSON,
@@ -1447,12 +1731,11 @@ def write_comparison_json(
     (significance tests, error analysis) can be run offline.
     """
     out = Path(path)
-    out.parent.mkdir(parents=True, exist_ok=True)
     payload: dict = {
         "metadata": extra_metadata or {},
         "cells": [_summary_to_dict(s) for s in summaries],
     }
-    out.write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    _atomic_write_json(out, payload, indent=2)
     logger.info("Wrote comparison JSON report to %s", out.resolve())
     return out
 
@@ -1729,6 +2012,11 @@ def main() -> None:
             f"(default: {DEFAULT_COMPARISON_MD})"
         ),
     )
+    parser.add_argument(
+        "--reset-eval-checkpoint",
+        action="store_true",
+        help="Delete the eval checkpoint and re-run every cell instead of resuming.",
+    )
 
     args = parser.parse_args()
 
@@ -1749,6 +2037,9 @@ def main() -> None:
             random_seed=args.seed,
             rerank_model=args.rerank_model,
             rerank_candidates=args.rerank_candidates,
+            report_json_path=args.comparison_json,
+            report_md_path=args.comparison_md,
+            reset_checkpoint=args.reset_eval_checkpoint,
         )
         if not summaries:
             print("Ablation evaluation produced no results.")

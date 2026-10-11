@@ -40,7 +40,6 @@ from __future__ import annotations
 import argparse
 import json
 import logging
-import sys
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any, Optional
@@ -49,8 +48,7 @@ import numpy as np
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from sentence_transformers import SentenceTransformer
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from semantic_chunker import (
+from src.chunking.semantic_chunker import (
     EMBEDDING_DIM,
     EMBEDDING_MODEL_NAME,
     MAX_TOKENS,
@@ -406,8 +404,14 @@ def llm_chunk_documents(
     max_tokens: int = MAX_TOKENS,
     lookback: int = LOOKBACK_SENTENCES,
     min_lookback_for_llm: int = MIN_LOOKBACK_FOR_DECISION,
+    enforce_min_tokens: bool = False,
 ) -> list[Chunk]:
     """Chunk every document using embedding-based topic-shift detection.
+
+    ``min_tokens`` is a soft target by default. With ``enforce_min_tokens=True``
+    topic-shift boundaries are ignored until the buffer holds ``min_tokens``,
+    and a short trailing chunk is merged into the previous chunk of the same
+    document when the result fits in ``max_tokens``.
 
     The function name and signature are preserved to keep the orchestrator
     (``run_comparison.py``) working without any code change. ``judge`` is
@@ -445,6 +449,7 @@ def llm_chunk_documents(
         # Encode every sentence once so the boundary check is O(1) per call.
         judge.precompute_embeddings(sentences)
 
+        doc_chunk_start = len(chunks)
         buffer: list[str] = []
         buffer_token_count = 0
         for sent in sentences:
@@ -455,7 +460,9 @@ def llm_chunk_documents(
                 buffer = []
                 buffer_token_count = 0
 
-            if len(buffer) >= min_lookback_for_llm:
+            if len(buffer) >= min_lookback_for_llm and (
+                not enforce_min_tokens or buffer_token_count >= min_tokens
+            ):
                 lookback_window = buffer[-lookback:]
                 is_boundary, _ = judge.is_boundary(lookback_window, sent)
                 if is_boundary:
@@ -470,6 +477,25 @@ def llm_chunk_documents(
             buffer_token_count = _count_tokens("\n\n".join(buffer).strip())
 
         chunk_counter = _flush_buffer(doc_id, buffer, chunks, chunk_counter)
+
+        if (
+            enforce_min_tokens
+            and len(chunks) - doc_chunk_start >= 2
+            and chunks[-1].token_count < min_tokens
+        ):
+            merged_text = f"{chunks[-2].text}\n\n{chunks[-1].text}"
+            merged_tokens = _count_tokens(merged_text)
+            if merged_tokens <= max_tokens:
+                chunks.pop()
+                chunks[-1] = Chunk(
+                    chunk_id=chunks[-1].chunk_id,
+                    doc_ids=[doc_id],
+                    text=merged_text,
+                    token_count=merged_tokens,
+                    topic_id=-1,
+                    keywords=[],
+                )
+                chunk_counter -= 1
 
     under_min = sum(1 for c in chunks if c.token_count < min_tokens)
     logger.info(

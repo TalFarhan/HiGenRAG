@@ -15,7 +15,6 @@ from __future__ import annotations
 import argparse
 import logging
 import re
-import sys
 import textwrap
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -25,8 +24,7 @@ from qdrant_client import QdrantClient
 from qdrant_client.models import ScoredPoint
 from sentence_transformers import SentenceTransformer
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from semantic_chunker import EMBEDDING_DIM, EMBEDDING_MODEL_NAME
+from src.chunking.semantic_chunker import EMBEDDING_DIM, EMBEDDING_MODEL_NAME
 
 logger = logging.getLogger(__name__)
 
