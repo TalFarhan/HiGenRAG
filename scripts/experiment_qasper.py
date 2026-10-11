@@ -325,23 +325,31 @@ def evaluate(
             else:
                 fused = _fuse_points([[str(i) for i in order], [str(i) for i in lexical]], [1.0, 1.0])
                 order = [int(p) for p in fused]
-        row: dict[str, float] = {}
-        for k in TOP_KS:
-            top = order[:k]
-            for name, val in _view_metrics(q, [chunks[i]["span"] for i in top]).items():
-                row[f"{name}@{k}"] = val
-            row[f"tokens@{k}"] = float(sum(chunks[i]["token_count"] for i in top))
-        for budget in BUDGETS:
-            used, picked = 0, []
-            for i in order:
-                if used + chunks[i]["token_count"] > budget:
-                    break
-                used += chunks[i]["token_count"]
-                picked.append(chunks[i]["span"])
-            for name, val in _view_metrics(q, picked).items():
-                row[f"{name}@B{budget}"] = val
-        rows.append(row)
+        rows.append(score_order(q, chunks, order))
+    return rows_to_columns(rows)
 
+
+def score_order(q: dict, chunks: list[dict], order: list[int]) -> dict[str, float]:
+    """Top-k and token-budget metrics for one question given a ranked chunk order."""
+    row: dict[str, float] = {}
+    for k in TOP_KS:
+        top = order[:k]
+        for name, val in _view_metrics(q, [chunks[i]["span"] for i in top]).items():
+            row[f"{name}@{k}"] = val
+        row[f"tokens@{k}"] = float(sum(chunks[i]["token_count"] for i in top))
+    for budget in BUDGETS:
+        used, picked = 0, []
+        for i in order:
+            if used + chunks[i]["token_count"] > budget:
+                break
+            used += chunks[i]["token_count"]
+            picked.append(chunks[i]["span"])
+        for name, val in _view_metrics(q, picked).items():
+            row[f"{name}@B{budget}"] = val
+    return row
+
+
+def rows_to_columns(rows: list[dict[str, float]]) -> dict[str, np.ndarray]:
     keys = sorted({k for r in rows for k in r})
     return {k: np.array([r.get(k, np.nan) for r in rows], dtype=float) for k in keys}
 
