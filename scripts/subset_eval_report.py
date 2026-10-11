@@ -83,7 +83,7 @@ def render_markdown(report: dict, dataset: str) -> str:
         f"# {dataset}: all eval cells on the first {n} claims",
         "",
         f"- every cell is cut to the same first {n} claims of the checkpoint claim order",
-        "- `n_full` = claims the cell was originally evaluated on",
+        "- `n_full` = fewest claims any of the method's cells was originally evaluated on",
         "- tests: paired randomization on reciprocal rank, McNemar on Hit@3; `*` = p < 0.05",
         "",
         "## Hit@3 / MRR",
@@ -92,11 +92,9 @@ def render_markdown(report: dict, dataset: str) -> str:
         "|---|" + "---|" * (len(report["modes"]) + 1),
     ]
     for m in report["methods"]:
-        vals, n_full = [], ""
-        for mode in report["modes"]:
-            cell = report["metrics"].get(f"{m}/{mode}")
-            vals.append(f"{cell['hit_at_3']:.3f} / {cell['mrr']:.3f}" if cell else "-")
-            n_full = n_full or (str(cell["n_full"]) if cell else "")
+        cells = [report["metrics"].get(f"{m}/{mode}") for mode in report["modes"]]
+        vals = [f"{c['hit_at_3']:.3f} / {c['mrr']:.3f}" if c else "-" for c in cells]
+        n_full = min(c["n_full"] for c in cells if c)
         lines.append(f"| `{m}` | " + " | ".join(vals) + f" | {n_full} |")
     lines += [
         "",
