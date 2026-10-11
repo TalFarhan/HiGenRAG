@@ -12,9 +12,9 @@ from typing import Any
 import pandas as pd
 
 from tools.ablation_dashboard.config import (
-    DEFAULT_ENTITIES_OUTPUT_DIR,
+    COLLECTION_SUFFIX_ALIASES,
+    DATASET_LABELS,
     DEFAULT_OUTPUT_DIR,
-    ENTITIES_OUTPUT_DIR_ENV_VAR,
     JSON_REPORT_FILENAME,
     MD_REPORT_FILENAME,
     METRIC_COLUMNS,
@@ -109,75 +109,64 @@ def resolve_output_dir(base_dir: str | Path | None = None) -> Path:
     return path
 
 
-def resolve_entities_output_dir(base_dir: str | Path | None = None) -> Path:
-    """Resolve the scan root for the newer entities reports (flat output/ layout)."""
-    if base_dir is None:
-        base_dir = os.environ.get(ENTITIES_OUTPUT_DIR_ENV_VAR, DEFAULT_ENTITIES_OUTPUT_DIR)
-    path = Path(base_dir)
-    if not path.is_absolute():
-        path = REPO_ROOT / path
-    return path
-
-
 def _approach_from_collection(collection: str, dataset: str) -> str:
-    """Strip the dataset prefix from a collection name to get the approach suffix."""
+    """Map a Qdrant collection name to the canonical research method id."""
     prefix = f"{dataset}_"
-    if collection.startswith(prefix):
-        return collection[len(prefix) :]
-    return collection
+    suffix = collection[len(prefix) :] if collection.startswith(prefix) else collection
+    return COLLECTION_SUFFIX_ALIASES.get(suffix, suffix)
+
+
+def _report_paths_for_dir(dataset_name: str, dataset_dir: Path) -> DatasetReportPaths | None:
+    """Build a DatasetReportPaths entry when at least one report file exists."""
+    json_path = dataset_dir / JSON_REPORT_FILENAME
+    md_path = dataset_dir / MD_REPORT_FILENAME
+    json_ok = json_path.is_file()
+    md_ok = md_path.is_file()
+    if not json_ok and not md_ok:
+        return None
+    return DatasetReportPaths(
+        name=dataset_name,
+        base_dir=dataset_dir,
+        json_path=json_path if json_ok else None,
+        md_path=md_path if md_ok else None,
+    )
 
 
 def discover_dataset_reports(base_dir: str | Path | None = None) -> list[DatasetReportPaths]:
-    """Scan for dataset folders matching the output_100 layout pattern."""
+    """Scan dataset folders under the given root for comparison reports.
+
+    Supports the current layout ``{root}/{dataset}/comparison_report.json`` and the
+    legacy nested layout ``{root}/{dataset}_output_100/{dataset}/``.
+    """
     root = resolve_output_dir(base_dir)
     if not root.is_dir():
         return []
 
-    entries: list[DatasetReportPaths] = []
-    for child in sorted(root.iterdir()):
-        if not child.is_dir() or not child.name.endswith("_output_100"):
-            continue
-        dataset_name = child.name[: -len("_output_100")]
-        dataset_dir = child / dataset_name
-        if not dataset_dir.is_dir():
-            continue
-        json_path = dataset_dir / JSON_REPORT_FILENAME
-        md_path = dataset_dir / MD_REPORT_FILENAME
-        entries.append(
-            DatasetReportPaths(
-                name=dataset_name,
-                base_dir=dataset_dir,
-                json_path=json_path if json_path.is_file() else None,
-                md_path=md_path if md_path.is_file() else None,
-            )
-        )
-    return entries
+    found: dict[str, DatasetReportPaths] = {}
 
-
-def discover_entities_reports(base_dir: str | Path | None = None) -> list[DatasetReportPaths]:
-    """Scan the flat `output/{dataset}/` layout for the newer entities reports."""
-    root = resolve_entities_output_dir(base_dir)
-    if not root.is_dir():
-        return []
-
-    entries: list[DatasetReportPaths] = []
     for child in sorted(root.iterdir()):
         if not child.is_dir():
             continue
-        dataset_name = child.name
-        json_path = child / JSON_REPORT_FILENAME
-        md_path = child / MD_REPORT_FILENAME
-        if not json_path.is_file() and not md_path.is_file():
+
+        if child.name.endswith("_output_100"):
+            dataset_name = child.name[: -len("_output_100")]
+            dataset_dir = child / dataset_name
+            if dataset_dir.is_dir():
+                entry = _report_paths_for_dir(dataset_name, dataset_dir)
+                if entry is not None:
+                    found[dataset_name] = entry
             continue
-        entries.append(
-            DatasetReportPaths(
-                name=dataset_name,
-                base_dir=child,
-                json_path=json_path if json_path.is_file() else None,
-                md_path=md_path if md_path.is_file() else None,
-            )
-        )
-    return entries
+
+        entry = _report_paths_for_dir(child.name, child)
+        if entry is not None:
+            found[child.name] = entry
+
+    return [found[name] for name in sorted(found)]
+
+
+def discover_entities_reports(base_dir: str | Path | None = None) -> list[DatasetReportPaths]:
+    """Compatibility alias for discover_dataset_reports (flat output layout)."""
+    return discover_dataset_reports(base_dir)
 
 
 def _cell_to_row(cell: dict[str, Any], dataset: str, source: str) -> MetricRow | None:
@@ -464,6 +453,7 @@ def _rows_to_dataframe(rows: list[MetricRow]) -> pd.DataFrame:
         return pd.DataFrame(
             columns=[
                 "dataset",
+                "dataset_label",
                 "collection",
                 "approach",
                 "approach_label",
@@ -483,6 +473,7 @@ def _rows_to_dataframe(rows: list[MetricRow]) -> pd.DataFrame:
         records.append(
             {
                 "dataset": row.dataset,
+                "dataset_label": DATASET_LABELS.get(row.dataset, row.dataset.title()),
                 "collection": row.collection,
                 "approach": row.approach,
                 "approach_label": SUFFIX_LABELS.get(row.approach, row.approach),
@@ -521,13 +512,22 @@ def load_all_datasets(
     base_dir: str | Path | None = None,
     entities_base_dir: str | Path | None = None,
 ) -> DashboardLoadResult:
-    """Discover and load all datasets: the 4-method matrix plus the entities method."""
-    entries = discover_dataset_reports(base_dir)
-    entities_entries = discover_entities_reports(entities_base_dir)
+    """Discover and load all dataset comparison reports under the scan root.
+
+    ``entities_base_dir`` is an optional extra scan root kept for tests/backward
+    compatibility; it is not used when omitted.
+    """
+    entries = list(discover_dataset_reports(base_dir))
+    if entities_base_dir is not None:
+        extra_names = {entry.name for entry in entries}
+        for extra in discover_dataset_reports(entities_base_dir):
+            if extra.name not in extra_names:
+                entries.append(extra)
+
     warnings: list[str] = []
     results: list[ReportLoadResult] = []
 
-    if not entries and not entities_entries:
+    if not entries:
         root = resolve_output_dir(base_dir)
         warnings.append(f"No datasets found under {root}")
         return DashboardLoadResult(metrics_df=_rows_to_dataframe([]), warnings=warnings, datasets=[])
@@ -538,17 +538,11 @@ def load_all_datasets(
         if not result.is_ok:
             warnings.append(f"[{entry.name}] {result.message}")
 
-    for entry in entities_entries:
-        result = load_dataset_metrics(entry)
-        results.append(result)
-        if not result.is_ok:
-            warnings.append(f"[{entry.name} entities] {result.message}")
-
     metrics_df, build_warnings = build_metrics_dataframe(results)
     warnings.extend(build_warnings)
 
     # Deduplicate: an approach/mode cell for a dataset should appear once even if
-    # the same collection is present in both output roots.
+    # the same collection is present in more than one scan root.
     if not metrics_df.empty:
         metrics_df = metrics_df.drop_duplicates(
             subset=["dataset", "collection", "mode"], keep="first"
@@ -566,13 +560,13 @@ def apply_filters(df: pd.DataFrame, filters: FilterState) -> pd.DataFrame:
 
     filtered = df.copy()
 
-    if filters.modes:
+    if filters.modes is not None:
         filtered = filtered[filtered["mode"].isin(filters.modes)]
 
-    if filters.datasets:
+    if filters.datasets is not None:
         filtered = filtered[filtered["dataset"].isin(filters.datasets)]
 
-    if filters.approaches:
+    if filters.approaches is not None:
         filtered = filtered[filtered["approach"].isin(filters.approaches)]
 
     if filters.scope == "dataset" and filters.active_dataset:

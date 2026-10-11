@@ -74,13 +74,23 @@ def test_discover_dataset_reports_missing_base_dir(tmp_path: Path) -> None:
 
 
 def test_discover_dataset_reports_partial_availability(tmp_path: Path) -> None:
-  # Dataset folder exists but has no report files — still discovered with None paths.
-  dataset_dir = tmp_path / "fiqa_output_100" / "fiqa"
-  dataset_dir.mkdir(parents=True)
+  # A dataset folder without reports is skipped; a sibling with JSON is kept.
+  (tmp_path / "hotpotqa").mkdir()
+  json_path = tmp_path / "fiqa" / "comparison_report.json"
+  _write_json(json_path, [_sample_cell("fiqa_fixed_token", "dense_only")])
   entries = discover_dataset_reports(tmp_path)
   assert len(entries) == 1
-  assert entries[0].json_path is None
-  assert entries[0].md_path is None
+  assert entries[0].name == "fiqa"
+  assert entries[0].json_path is not None
+
+
+def test_discover_dataset_reports_flat_layout(tmp_path: Path) -> None:
+  json_path = tmp_path / "scifact" / "comparison_report.json"
+  _write_json(json_path, [_sample_cell("scifact_fixed_token", "dense_only")])
+  entries = discover_dataset_reports(tmp_path)
+  assert len(entries) == 1
+  assert entries[0].name == "scifact"
+  assert entries[0].json_path == json_path
 
 
 # --- load_json_report ---
@@ -94,9 +104,9 @@ def test_load_json_report_valid_cells() -> None:
   assert result.rows[0].hit_at_3 is not None
   assert result.rows[0].approach in {
       "fixed_token",
-      "llm_chunks",
-      "enriched_chunks",
-      "enriched_chunks_forced",
+      "llm_boundary",
+      "semantic_gmm",
+      "semantic_gmm_forced",
   }
 
 
@@ -124,6 +134,7 @@ def test_build_metrics_dataframe_shape_and_labels() -> None:
   assert len(df) == 12
   assert set(df.columns) >= {
       "dataset",
+      "dataset_label",
       "approach",
       "approach_label",
       "mode",
@@ -134,6 +145,7 @@ def test_build_metrics_dataframe_shape_and_labels() -> None:
   }
   assert df["approach_label"].iloc[0] == "Fixed Token"
   assert df["mode_label"].iloc[0] == "Dense Only"
+  assert "LLM Boundary" in set(df["approach_label"])
 
 
 # --- load_markdown_report ---
@@ -332,28 +344,46 @@ def test_real_fiqa_json_hit_values_match_report_order_of_magnitude() -> None:
 
 
 def test_resolve_output_dir_relative_to_repo() -> None:
-  path = resolve_output_dir("output_100")
-  assert path == REPO_ROOT / "output_100"
+  path = resolve_output_dir("output")
+  assert path == REPO_ROOT / "output"
 
 
-ENTITIES_OUTPUT = REPO_ROOT / "output"
+def test_collection_suffix_maps_to_canonical_method(tmp_path: Path) -> None:
+  json_path = tmp_path / "fiqa" / "comparison_report.json"
+  _write_json(
+      json_path,
+      [
+          _sample_cell("fiqa_llm_chunks", "dense_only"),
+          _sample_cell("fiqa_enriched_chunks_multi", "hybrid"),
+          _sample_cell("fiqa_enriched_chunks_local_multi", "queries_only"),
+          _sample_cell("fiqa_enriched_chunks_entities", "dense_fusion"),
+      ],
+  )
+  result = load_json_report(json_path, "fiqa")
+  approaches = {row.approach for row in result.rows}
+  assert approaches == {
+      "llm_boundary",
+      "semantic_gmm_multi",
+      "semantic_gmm_local_multi",
+      "semantic_gmm_entities",
+  }
 
 
-@pytest.mark.skipif(
-    not (REAL_OUTPUT.is_dir() and ENTITIES_OUTPUT.is_dir()),
-    reason="output_100 or output not present",
-)
-def test_entities_method_merged_by_default() -> None:
-  """The entities reports under output/ are loaded alongside the 4-method matrix."""
-  result = load_all_datasets(REAL_OUTPUT, entities_base_dir=ENTITIES_OUTPUT)
+FLAT_OUTPUT = REPO_ROOT / "output"
+
+
+@pytest.mark.skipif(not FLAT_OUTPUT.is_dir(), reason="output/ not present")
+def test_load_real_output_flat_layout() -> None:
+  """Verify parsing of real comparison_report.json files under output/{dataset}/."""
+  result = load_all_datasets(FLAT_OUTPUT)
+  assert set(result.datasets) >= {"fiqa", "scifact", "topiocqa"}
   approaches = set(result.metrics_df["approach"].unique())
-  assert "enriched_chunks_entities" in approaches
-  entities_rows = result.metrics_df[
-      result.metrics_df["approach"] == "enriched_chunks_entities"
-  ]
-  # One row per retrieval mode for each dataset that has an entities report,
-  # so the total is divisible by the number of modes present (3 legacy, 4 with
-  # dense_fusion).
-  n_modes = result.metrics_df["mode"].nunique()
-  assert len(entities_rows) % n_modes == 0
-  assert entities_rows["hit_at_3"].notna().all()
+  assert "fixed_token" in approaches
+  assert "llm_boundary" in approaches
+  assert "semantic_gmm_multi" in approaches
+  assert "semantic_gmm_local_multi" in approaches
+  assert "semantic_gmm_entities" in approaches
+  modes = set(result.metrics_df["mode"].unique())
+  assert {"dense_only", "hybrid", "queries_only", "dense_fusion"} <= modes
+  assert result.metrics_df["hit_at_3"].notna().all()
+  assert (result.metrics_df["source"] == "json").all()

@@ -14,25 +14,35 @@ streamlit run tools/ablation_dashboard/app.py
 Override the data directory (optional):
 
 ```bash
-set ABLATION_OUTPUT_DIR=output_100
+set ABLATION_OUTPUT_DIR=output
 streamlit run tools/ablation_dashboard/app.py
 ```
 
 ## Features
 
-- **Comparative overview** — grouped bar charts comparing all approaches across FiQA, HotpotQA, SciFact, and TopiOCQA
-- **Sidebar filters** — metrics, retrieval modes (`dense_only`, `hybrid`, `queries_only`, `dense_fusion`), and approaches
-- **Dataset drill-down** — single-dataset matrix charts (mode × approach), covering up to four retrieval modes
-- **Summary table** — sortable table reflecting the same filter slice as the charts
+- **Results Comparison** — Plotly grouped bar chart of Hit@3 / MRR / P@3 across methods
+- **Sidebar filters** — dataset, one or more metrics, and search mode (`dense_only`, `hybrid`, `queries_only`, `dense_fusion`)
+- **Summary table** — sortable table with the highest value in each metric column highlighted
+- **Methodology & Info** — research-setup documentation (datasets, chunkers, enrichment constraints)
+
+## Data discovery
+
+On launch the app scans `output/{dataset}/` for `comparison_report.json` (markdown fallback).
+Collection names such as `fiqa_llm_chunks` are mapped to research method ids
+(`llm_boundary`, `semantic_gmm_multi`, …).
 
 ## Modules
 
 | Module | Responsibility |
 |--------|----------------|
-| `config.py` | Labels, colors, path defaults |
+| `config.py` | Labels, colors, path defaults, collection→method aliases |
 | `data_processing.py` | Discovery, JSON/MD parsing, DataFrame build, filters |
-| `visualization.py` | Altair chart builders (non-stacked bars, y-axis capped at 1.0) |
-| `app.py` | Streamlit UI shell |
+| `visualization.py` | Plotly grouped-bar builders and table highlighting |
+| `app.py` | Streamlit UI shell (sidebar + tabs) |
+| `experiments_data.py` | Read-only loaders for `output_experiments/` (min256, quick fixes, doc budget, QASPER, anchor fusion, run log) |
+| `experiments_tabs.py` | Streamlit tabs for the follow-up experiments |
+| `findings.md` | Key findings shown at the top of the Overview tab |
+| `methodology.md` | Documentation shown in the Methodology tab |
 
 ## Tests
 
@@ -42,6 +52,5 @@ pytest tests/tools/test_ablation_data_processing.py tests/tools/test_ablation_vi
 
 ## Troubleshooting
 
-- **No data found** — ensure `output_100/{dataset}_output_100/{dataset}/comparison_report.json` exists
-- **Charts look summed** — select a single retrieval mode, or use the per-mode facet columns when multiple modes are active
-- **Missing altair** — run `pip install altair>=5.0.0`
+- **No data found** — ensure `output/{dataset}/comparison_report.json` exists
+- **Missing plotly** — run `pip install plotly>=5.18.0`

@@ -1,0 +1,9 @@
+### Key findings so far
+
+1. **With plain dense top-3 retrieval, `fixed_token` is the baseline to beat, and no semantic chunker beats it.** It ties on SciFact and wins on FiQA, TopiOCQA and HotpotQA.
+2. **The gap comes from chunk size.** With a 256-token minimum (`*_min256`), the semantic chunkers match `fixed_token` on SciFact and FiQA.
+3. **Anchor queries never helped.** Production `hybrid`, `queries_only` and `dense_fusion` all fall below `dense_only`. The anchor-fusion ablation tried 6 association x 2 representation x 3 fusion variants, and none beat dense. The best variant, `max` fusion, only stays close to dense.
+4. **A real BM25 branch is the only retrieval fix that helped** (SciFact, about +0.035 to +0.04 MRR, borderline to significant).
+5. **Small chunks win under an equal token budget** (doc-budget). On QASPER, global-GMM boundaries perform the same as random boundaries with the same chunk sizes, so the gain comes from size. Local GMM shows a small significant gain only at B=512.
+
+**Open gaps:** HotpotQA is incomplete (`local_multi_forced` has only dense_only, and `entities` was never evaluated). min256 and anchor fusion ran only on SciFact and FiQA, and quick fixes only on SciFact. Cross-encoder re-ranking was never run. QASPER covers the dev split only.
