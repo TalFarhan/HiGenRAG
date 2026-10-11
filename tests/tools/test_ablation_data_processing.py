@@ -123,6 +123,42 @@ def test_load_json_report_missing(tmp_path: Path) -> None:
   assert result.status is ReportLoadStatus.MISSING
 
 
+def _detailed_row(claim_id: str, gt: str, returned: list[str]) -> dict:
+  return {
+      "claim_id": claim_id,
+      "ground_truth_doc_id": gt,
+      "is_hit": gt in returned,
+      "top_k_results": [{"doc_id": d} for d in returned],
+  }
+
+
+def test_load_json_report_aligns_mixed_claim_counts(tmp_path: Path) -> None:
+  rows = [
+      _detailed_row("q1", "a", ["x", "a", "y"]),
+      _detailed_row("q2", "b", ["b", "x", "y"]),
+      _detailed_row("q3", "c", ["x", "y", "z"]),
+  ]
+  full = _sample_cell("fiqa_fixed_token", "dense_only")
+  full["top_k"] = 3
+  full["detailed_results"] = rows
+  capped = _sample_cell("fiqa_llm_chunks", "dense_only")
+  capped["detailed_results"] = rows[:2]
+  json_path = tmp_path / "comparison_report.json"
+  _write_json(json_path, [full, capped])
+
+  result = load_json_report(json_path, "fiqa")
+
+  assert result.metadata["aligned_claims"] == 2
+  aligned = next(r for r in result.rows if r.approach == "fixed_token")
+  assert aligned.total_claims == 2
+  assert aligned.hits == 2
+  assert aligned.hit_at_3 == pytest.approx(1.0)
+  assert aligned.mrr == pytest.approx(0.75)
+  assert aligned.precision_at_3 == pytest.approx(1 / 3)
+  untouched = next(r for r in result.rows if r.approach == "llm_boundary")
+  assert untouched.total_claims == 10
+
+
 # --- build_metrics_dataframe ---
 
 

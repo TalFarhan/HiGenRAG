@@ -281,6 +281,41 @@ def load_qasper() -> tuple[pd.DataFrame, pd.DataFrame]:
     return pd.DataFrame.from_records(means_records), pd.DataFrame.from_records(stats_records)
 
 
+def load_qasper_anchors() -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Anchor-query retrieval modes on QASPER: (metric means with tests vs dense_only, anchor coverage)."""
+    means_records = []
+    coverage_records = []
+    for path in sorted(experiments_dir().glob("qasper_anchors*/results.json")):
+        payload = _read_json(path)
+        if not payload:
+            continue
+        run = path.parent.name
+        run_label = f"{run} ({payload.get('n_papers')} papers, {payload.get('n_questions')} questions)"
+        summary = payload.get("summary") or {}
+        vs_dense = summary.get("vs_dense_only") or {}
+        for method, modes in (summary.get("means") or {}).items():
+            for mode, metrics in modes.items():
+                for metric, value in metrics.items():
+                    family, size = _metric_family_and_size(metric)
+                    test = ((vs_dense.get(method) or {}).get(mode) or {}).get(metric)
+                    means_records.append({
+                        "run": run,
+                        "run_label": run_label,
+                        "method": method,
+                        "method_label": method_label(method),
+                        "mode": mode,
+                        "metric": metric,
+                        "family": family,
+                        "size": size,
+                        "is_budget": "@B" in metric,
+                        "value": value,
+                        "sig_vs_dense_only": _test_fields(test)["significant"],
+                    })
+        for method, cov in (payload.get("coverage") or {}).items():
+            coverage_records.append({"run": run, "method": method, "method_label": method_label(method), **cov})
+    return pd.DataFrame.from_records(means_records), pd.DataFrame.from_records(coverage_records)
+
+
 def load_qasper_controls() -> pd.DataFrame:
     """Semantic-vs-size-matched-control comparisons parsed from the markdown reports."""
     records = []

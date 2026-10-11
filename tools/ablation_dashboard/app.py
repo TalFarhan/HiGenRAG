@@ -68,7 +68,7 @@ def render_status_banner(warnings: list[str]) -> None:
     for message in warnings:
         if "fell back to markdown" in message.lower():
             st.warning(message)
-        elif "not found" in message.lower() or "no datasets" in message.lower():
+        elif any(s in message.lower() for s in ("not found", "no datasets", "same first")):
             st.info(message)
         else:
             st.warning(message)

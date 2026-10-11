@@ -17,6 +17,7 @@ from tools.ablation_dashboard.experiments_data import (
     load_chunk_stats,
     load_doc_budget,
     load_qasper,
+    load_qasper_anchors,
     load_qasper_controls,
     load_quick_fixes,
     load_run_log,
@@ -57,6 +58,7 @@ def _cached(loader_name: str):
         "doc_budget": load_doc_budget,
         "qasper": load_qasper,
         "qasper_controls": load_qasper_controls,
+        "qasper_anchors": load_qasper_anchors,
         "anchor_fusion": load_anchor_fusion,
         "run_log": load_run_log,
         "inventory": scan_result_inventory,
@@ -387,6 +389,50 @@ def render_qasper_tab() -> None:
             run_stats.sort_values("order")[["method_label", "chunks", "per_paper", "avg_tokens", "median_tokens",
                                             "unlocated"]]
             .style.format({"per_paper": "{:.1f}", "avg_tokens": "{:.0f}", "median_tokens": "{:.0f}"}),
+            hide_index=True, width="stretch",
+        )
+
+    _render_qasper_anchors()
+
+
+def _render_qasper_anchors() -> None:
+    means, coverage = _cached("qasper_anchors")
+    if means.empty:
+        return
+    st.subheader("Anchor-query retrieval modes (main-pipeline enrichment)")
+    st.markdown(
+        "The 7 main-pipeline methods enriched exactly as on the other datasets (corpus-wide topic GMM, Groq "
+        "anchor queries, global association) and searched with the production engine modes, within each "
+        "paper. `*` = significant vs the same method's `dense_only` (paired randomization, p < 0.05)."
+    )
+    c1, c2 = st.columns(2)
+    runs = list(dict.fromkeys(means["run"]))
+    labels = dict(zip(means["run"], means["run_label"]))
+    run = c1.selectbox("Anchors run", runs, format_func=labels.get, key="qa_anchor_run")
+    subset = means[means["run"] == run]
+    metrics = _ordered(subset["metric"], [f"{f}@{k}" for f in ("para_hit", "para_recall", "sent_hit")
+                                          for k in ("1", "3", "5", "B256", "B512", "B1024")])
+    metric = c2.selectbox("Metric", metrics, index=metrics.index("para_hit@3") if "para_hit@3" in metrics else 0,
+                          key="qa_anchor_metric")
+    cells = subset[subset["metric"] == metric].copy()
+    cells["cell"] = cells["value"].map(lambda v: _fmt(v, True))
+    cells.loc[cells["sig_vs_dense_only"], "cell"] += SIG_MARK
+    pivot = cells.pivot_table(index="method_label", columns="mode", values="cell", aggfunc="first")
+    pivot = pivot.reindex(
+        index=[r for r in _method_labels_in_order(cells["method"]) if r in pivot.index],
+        columns=[m for m in MODE_LABELS if m in pivot.columns],
+    ).rename(columns=MODE_LABELS)
+    st.dataframe(pivot.fillna("–"), width="stretch")
+
+    if not coverage.empty:
+        cov = coverage[coverage["run"] == run].copy()
+        cov["order"] = cov["method"].map({m: i for i, m in enumerate(METHOD_ORDER)})
+        st.caption("Anchor coverage: share of chunks that received at least one anchor query.")
+        st.dataframe(
+            cov.sort_values("order")[["method_label", "chunks", "anchored_chunk_share", "mean_paper_coverage",
+                                      "papers_without_anchors", "questions_with_anchored_evidence"]]
+            .style.format({c: "{:.1%}" for c in ("anchored_chunk_share", "mean_paper_coverage",
+                                                  "papers_without_anchors", "questions_with_anchored_evidence")}),
             hide_index=True, width="stretch",
         )
 

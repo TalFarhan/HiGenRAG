@@ -211,6 +211,51 @@ def _safe_int(value: Any) -> int | None:
         return None
 
 
+def _prefix_summary(detailed: list[dict[str, Any]], n: int, top_k: int) -> dict[str, Any]:
+    """Hit/MRR/P@K over the first ``n`` per-claim rows (same rules as the evaluator)."""
+    hits, rr_sum, prec_sum = 0, 0.0, 0.0
+    for row in detailed[:n]:
+        gt = {g for g in str(row.get("ground_truth_doc_id") or "").split(",") if g}
+        returned = [str(r.get("doc_id")) for r in (row.get("top_k_results") or [])][:top_k]
+        ranks = [i for i, entry in enumerate(returned, start=1) if any(d in gt for d in entry.split("|"))]
+        hits += int(bool(row.get("is_hit")))
+        rr_sum += 1.0 / ranks[0] if ranks else 0.0
+        prec_sum += len(ranks) / top_k if top_k > 0 else 0.0
+    return {
+        "total_claims": n,
+        "hits": hits,
+        "hit_at_k": hits / n,
+        "mrr": rr_sum / n,
+        "precision_at_k": prec_sum / n,
+    }
+
+
+def align_cells_to_common_prefix(cells: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int | None]:
+    """Cut every cell to the shared claim prefix when cells were evaluated on different counts.
+
+    Large datasets can be finished with ``--max-claims-per-cell``, leaving some cells on
+    all claims and others on the first N. Paired comparison needs one claim set, so every
+    cell's summary is recomputed from its first N per-claim rows. Returns the (possibly
+    rewritten) cells and N, or ``None`` when no alignment was needed or possible.
+    """
+    details = [c.get("detailed_results") or [] for c in cells]
+    lengths = {len(d) for d in details}
+    if len(lengths) < 2 or 0 in lengths:
+        return cells, None
+    n = min(lengths)
+    reference = [str(r.get("claim_id")) for r in details[0][:n]]
+    if any([str(r.get("claim_id")) for r in d[:n]] != reference for d in details):
+        return cells, None
+    aligned = []
+    for cell, detailed in zip(cells, details):
+        if len(detailed) == n:
+            aligned.append(cell)
+            continue
+        top_k = int(cell.get("top_k") or 3)
+        aligned.append({**cell, "summary_metrics": _prefix_summary(detailed, n, top_k)})
+    return aligned, n
+
+
 def load_json_report(json_path: Path, dataset: str) -> ReportLoadResult:
     """Parse comparison_report.json and extract summary metric rows."""
     if not json_path.is_file():
@@ -239,9 +284,12 @@ def load_json_report(json_path: Path, dataset: str) -> ReportLoadResult:
             message=f"Could not read {json_path}: {exc}",
         )
 
-    metadata = payload.get("metadata") or {}
+    metadata = dict(payload.get("metadata") or {})
+    cells, aligned_n = align_cells_to_common_prefix(payload.get("cells") or [])
+    if aligned_n is not None:
+        metadata["aligned_claims"] = aligned_n
     rows: list[MetricRow] = []
-    for cell in payload.get("cells") or []:
+    for cell in cells:
         row = _cell_to_row(cell, dataset, "json")
         if row is not None:
             rows.append(row)
@@ -537,6 +585,11 @@ def load_all_datasets(
         results.append(result)
         if not result.is_ok:
             warnings.append(f"[{entry.name}] {result.message}")
+        elif result.metadata.get("aligned_claims"):
+            warnings.append(
+                f"[{entry.name}] Cells were evaluated on different claim counts; every cell is "
+                f"shown on the same first {result.metadata['aligned_claims']} claims (paired comparison)."
+            )
 
     metrics_df, build_warnings = build_metrics_dataframe(results)
     warnings.extend(build_warnings)

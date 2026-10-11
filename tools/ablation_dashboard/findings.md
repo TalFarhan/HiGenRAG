@@ -6,4 +6,6 @@
 4. **A real BM25 branch is the only retrieval fix that helped** (SciFact, about +0.035 to +0.04 MRR, borderline to significant).
 5. **Small chunks win under an equal token budget** (doc-budget). On QASPER, global-GMM boundaries perform the same as random boundaries with the same chunk sizes, so the gain comes from size. Local GMM shows a small significant gain only at B=512.
 
-**Open gaps:** HotpotQA is incomplete (`local_multi_forced` has only dense_only, and `entities` was never evaluated). min256 and anchor fusion ran only on SciFact and FiQA, and quick fixes only on SciFact. Cross-encoder re-ranking was never run. QASPER covers the dev split only.
+**HotpotQA** has all 28 cells. 21 cells were evaluated on all 7,405 questions and 7 cells (`local_multi_forced` without dense_only, plus `entities`) on the first 500. The dashboard shows every cell on the same first 500 questions so the comparison is paired.
+
+**Open gaps:** min256 and anchor fusion ran only on SciFact and FiQA, and quick fixes only on SciFact. Cross-encoder re-ranking was never run. QASPER covers the dev split only, and the anchor-mode run on QASPER is a 20-paper pilot so far.
