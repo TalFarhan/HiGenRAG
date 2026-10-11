@@ -1,0 +1,578 @@
+[
+ {
+  "topic_id": 0,
+  "text": "monopoly pricing power vendor lock-in overhead cost parity service degradation elasticity demand"
+ },
+ {
+  "topic_id": 0,
+  "text": "Why do companies with limited competition or exclusive vendor contracts charge higher prices and provide worse service because they don't need to win customers back?"
+ },
+ {
+  "topic_id": 0,
+  "text": "price ceiling customer willingness pay Exxon vendors overhead similar stores premium price rate retention promotional discounts poor service profit cutthroat competition pumps wait time"
+ },
+ {
+  "topic_id": 1,
+  "text": "residential real estate market efficiency capital gains taxation hidden transaction costs rental yield versus equity appreciation wealth inequality homeownership"
+ },
+ {
+  "topic_id": 1,
+  "text": "Is it still a good idea to buy a house for investment or personal use now that the big profits are over, considering the hidden costs and the fact that owners are usually wealthier than renters?"
+ },
+ {
+  "topic_id": 1,
+  "text": "housing market efficiency hidden costs rental property investment wealth gap price correction"
+ },
+ {
+  "topic_id": 2,
+  "text": "Valuing a business using earnings multiples, underwriting fees, legal costs, real estate commissions, and inflation discounting"
+ },
+ {
+  "topic_id": 2,
+  "text": "How do I estimate the value of a business by looking at its annual earnings and accounting for fees and inflation?"
+ },
+ {
+  "topic_id": 2,
+  "text": "business valuation earnings multiple underwriting fees legal costs inflation discount"
+ },
+ {
+  "topic_id": 3,
+  "text": "short selling mechanics margin call interest obligation share borrowing vs long position liquidation"
+ },
+ {
+  "topic_id": 3,
+  "text": "What happens when you sell a stock you don't own and have to buy it back later?"
+ },
+ {
+  "topic_id": 3,
+  "text": "short position borrow shares sell interest margin call"
+ },
+ {
+  "topic_id": 4,
+  "text": "credit utilization ratio impact on FICO score debt-to-limit ratio"
+ },
+ {
+  "topic_id": 4,
+  "text": "Is paying off my credit card balance more important for my credit score than just making the minimum payment?"
+ },
+ {
+  "topic_id": 4,
+  "text": "credit score utilization debt payoff minimum payment"
+ },
+ {
+  "topic_id": 5,
+  "text": "heuristic reasoning paradigms ceteris paribus assumptions holistic contextual analysis illustrative case studies"
+ },
+ {
+  "topic_id": 5,
+  "text": "How can I use specific examples to explain a complex principle while ensuring I consider the whole picture and not just isolated factors?"
+ },
+ {
+  "topic_id": 5,
+  "text": "example explanation whole picture ceteris paribus personal instance alternative perspective"
+ },
+ {
+  "topic_id": 6,
+  "text": "Federal regulatory requirements for deposit validation on checking accounts and FDIC coverage exclusions for sole traders and non-bank institutions"
+ },
+ {
+  "topic_id": 6,
+  "text": "Are all checking accounts covered by federal regulations, and can banks refuse to offer these accounts to sole traders?"
+ },
+ {
+  "topic_id": 6,
+  "text": "checking account federal regulation sole trader bank credit union validation non-bank"
+ },
+ {
+  "topic_id": 7,
+  "text": "strategic constraint management and risk mitigation protocols for long-term decision making"
+ },
+ {
+  "topic_id": 7,
+  "text": "How can I make smart decisions by understanding my limits and avoiding impulsive actions?"
+ },
+ {
+  "topic_id": 7,
+  "text": "understand limits smart decision making avoid running away do later"
+ },
+ {
+  "topic_id": 8,
+  "text": "margin account requirements for short selling vs cash account restrictions brokerage firm"
+ },
+ {
+  "topic_id": 8,
+  "text": "Do I need a margin account to short sell stocks, or can I do it with a regular brokerage account?"
+ },
+ {
+  "topic_id": 8,
+  "text": "short selling margin account broker rules consumer sites"
+ },
+ {
+  "topic_id": 9,
+  "text": "risk tolerance asset allocation liquidity constraints expected long-term returns volatility drawdown"
+ },
+ {
+  "topic_id": 9,
+  "text": "How should I balance the risk of losing money against the potential for high long-term gains when I might need my cash for emergencies?"
+ },
+ {
+  "topic_id": 9,
+  "text": "investment risk sleepless nights high returns buy hold cash needs"
+ },
+ {
+  "topic_id": 10,
+  "text": "moving average crossovers correlation coefficients gold equity beta small cap large cap rotation volatility clustering"
+ },
+ {
+  "topic_id": 10,
+  "text": "How do moving averages and the correlation between gold and stocks help determine if a stock is overpriced or underpriced?"
+ },
+ {
+  "topic_id": 10,
+  "text": "moving average overpriced underpriced gold correlation stock market lagging large small cap volatility"
+ },
+ {
+  "topic_id": 11,
+  "text": "IRS Publication 17 Treasury Regulations CPA Enrolled Agent tax code compliance professional consultation"
+ },
+ {
+  "topic_id": 11,
+  "text": "Should I call the IRS or hire a CPA to help me avoid mistakes when preparing my taxes?"
+ },
+ {
+  "topic_id": 11,
+  "text": "tax accountant CPA IRS call tax code regulations advise"
+ },
+ {
+  "topic_id": 12,
+  "text": "beta coefficient 0.8 variance decomposition baseline outcome calculation adjustment"
+ },
+ {
+  "topic_id": 12,
+  "text": "How do I adjust my baseline calculations if my beta is 0.8 and I need to account for the difference from 100%?"
+ },
+ {
+  "topic_id": 12,
+  "text": "beta 0.8 baseline calculation difference 100% math"
+ },
+ {
+  "topic_id": 13,
+  "text": "off-market private lending interest-only loan amortization credit agreement terms lender discretion debt exclusion"
+ },
+ {
+  "topic_id": 13,
+  "text": "What are the risks of an interest-only loan if I don't want to take it, and how do lenders handle off-market agreements and credit card debt?"
+ },
+ {
+  "topic_id": 13,
+  "text": "interest only loan lender careful fine print gotchas off market agreement zero debt ignored"
+ },
+ {
+  "topic_id": 14,
+  "text": "Comparative analysis of 401(k) versus IRA investment vehicles: employer matching contributions, tax-deferred capital gains realization, and compounding effects on traditional retirement funding capacity"
+ },
+ {
+  "topic_id": 14,
+  "text": "Should I put my money into a 401(k) or an IRA, and why is it important to start investing now to get the employer match and let my money grow over time?"
+ },
+ {
+  "topic_id": 14,
+  "text": "401k vs IRA Roth employer match compounding retirement investment options limited"
+ },
+ {
+  "topic_id": 15,
+  "text": "SEC EDGAR filings, fund prospectus, brokerage fee schedules, S&P 500 index data, Morningstar and Yahoo Finance API endpoints"
+ },
+ {
+  "topic_id": 15,
+  "text": "Where can I find detailed information about a publicly traded company's filings, fund charges, and stock prices?"
+ },
+ {
+  "topic_id": 15,
+  "text": "SEC filings fund prospectus brokerage charges S&P data Yahoo Finance Google Finance Morningstar"
+ },
+ {
+  "topic_id": 16,
+  "text": "low expense ratio index funds asset allocation strategy mutual fund diversification Boglehead principles"
+ },
+ {
+  "topic_id": 16,
+  "text": "What are the best low-cost index funds for beginners to build a diversified portfolio?"
+ },
+ {
+  "topic_id": 16,
+  "text": "index funds low fees asset allocation investing guide"
+ },
+ {
+  "topic_id": 17,
+  "text": "equity stake partial ownership retained earnings dividend payout management discretion acquisition premium"
+ },
+ {
+  "topic_id": 17,
+  "text": "What does it mean to own shares in a company and how do dividends and company acquisitions affect my investment?"
+ },
+ {
+  "topic_id": 17,
+  "text": "shares equity ownership dividends profits acquisition investor stake"
+ },
+ {
+  "topic_id": 18,
+  "text": "impact of partial principal prepayment on credit card interest accrual, due date extension, and account closure risk"
+ },
+ {
+  "topic_id": 18,
+  "text": "Will paying off just a small extra amount on my credit card lower my interest or just change my next payment date?"
+ },
+ {
+  "topic_id": 18,
+  "text": "credit card extra payment interest charges due date shift account closure penalty"
+ },
+ {
+  "topic_id": 19,
+  "text": "mutual fund prospectus compliance active management asset allocation equities bond holdings uninvested cash portfolio diversification"
+ },
+ {
+  "topic_id": 19,
+  "text": "How do mutual funds use diversification and active management to invest in stocks and bonds according to their prospectus?"
+ },
+ {
+  "topic_id": 19,
+  "text": "mutual fund diversification active management prospectus equities bonds cash portfolio"
+ },
+ {
+  "topic_id": 20,
+  "text": "opportunity cost of tax withholding versus long-term compounding returns on deferred income and charitable allocation"
+ },
+ {
+  "topic_id": 20,
+  "text": "Is it better to keep the money from my paycheck invested for decades or spend it on things I care about like charity?"
+ },
+ {
+  "topic_id": 20,
+  "text": "paycheck retention investment compounding tax share charitable giving incentives"
+ },
+ {
+  "topic_id": 21,
+  "text": "capitalization vs expensing personal business expenditures income statement reconciliation"
+ },
+ {
+  "topic_id": 21,
+  "text": "How do I record expenses I pay personally for my business on my income statement?"
+ },
+ {
+  "topic_id": 21,
+  "text": "balance sheet income statement personal expenses capitalization accounting errors"
+ },
+ {
+  "topic_id": 22,
+  "text": "tax-advantaged retirement contribution strategies 401k IRA Roth allocation percentage emergency fund liquidity"
+ },
+ {
+  "topic_id": 22,
+  "text": "How much of my income should I put into a 401k or IRA versus keeping in an emergency fund?"
+ },
+ {
+  "topic_id": 22,
+  "text": "retirement investing 401k IRA Roth emergency fund percentage tax bracket"
+ },
+ {
+  "topic_id": 23,
+  "text": "stock price deviation from intrinsic value short squeeze liquidity impact"
+ },
+ {
+  "topic_id": 23,
+  "text": "Why do stock prices sometimes trade way above what they are actually worth and how does that affect the market?"
+ },
+ {
+  "topic_id": 23,
+  "text": "overvalued undervalued stocks short squeeze market value"
+ },
+ {
+  "topic_id": 24,
+  "text": "risk-reward asymmetry leverage downside exposure loss tolerance capital preservation"
+ },
+ {
+  "topic_id": 24,
+  "text": "How does using leverage change the risk and potential losses compared to investing without it?"
+ },
+ {
+  "topic_id": 24,
+  "text": "leverage risk reward downside loss money"
+ },
+ {
+  "topic_id": 25,
+  "text": "tax treatment of net realized capital gains short-term vs long-term holding period preferential rates income bracket dividend distributions"
+ },
+ {
+  "topic_id": 25,
+  "text": "How does the length of time I hold an investment affect the taxes I pay when I sell it, and how are dividends taxed?"
+ },
+ {
+  "topic_id": 25,
+  "text": "capital gains tax holding period net gains losses dividends income level rates"
+ },
+ {
+  "topic_id": 26,
+  "text": "impact of monetary expansion and currency devaluation on exchange rate stability and inflationary pressure"
+ },
+ {
+  "topic_id": 26,
+  "text": "Why does printing more money usually lead to inflation and a weaker currency?"
+ },
+ {
+  "topic_id": 26,
+  "text": "currency devaluation inflation money supply demand exchange rate"
+ },
+ {
+  "topic_id": 27,
+  "text": "interbank transfer latency local account settlement safety deposit box custody ATM deposit channel"
+ },
+ {
+  "topic_id": 27,
+  "text": "What are the best ways to handle large cash deposits or transfers at a bank, and should I use a safety deposit box?"
+ },
+ {
+  "topic_id": 27,
+  "text": "bank transfer large amount cash deposit safety box ATM"
+ },
+ {
+  "topic_id": 28,
+  "text": "comparative financial analysis of 15-year versus 30-year mortgage amortization schedules, interest rate differentials, and principal prepayment strategies"
+ },
+ {
+  "topic_id": 28,
+  "text": "Is it better to get a 15-year mortgage or pay extra on a 30-year loan to save on interest?"
+ },
+ {
+  "topic_id": 28,
+  "text": "15 year vs 30 year mortgage prepayment interest savings refinance"
+ },
+ {
+  "topic_id": 29,
+  "text": "asymmetric payoff structure of consumer credit leverage secured vs unsecured debt accumulation regulatory borrowing caps"
+ },
+ {
+  "topic_id": 29,
+  "text": "Why do people keep taking on new unsecured debt even when they already have a lot of secured debt and good credit?"
+ },
+ {
+  "topic_id": 29,
+  "text": "debt risk credit history borrowing benefit taxpayer loss spending habits"
+ },
+ {
+  "topic_id": 30,
+  "text": "employer-sponsored group health plan eligibility FSA COBRA continuation rights 401k contribution matching unemployment insurance fund contributions"
+ },
+ {
+  "topic_id": 30,
+  "text": "How do I use my employer's group plan, FSA, or 401k match to save money, and what happens to my benefits if I lose my job?"
+ },
+ {
+  "topic_id": 30,
+  "text": "salaried employee group plan FSA COBRA 401k match unemployment insurance"
+ },
+ {
+  "topic_id": 31,
+  "text": "cost-benefit analysis and ROI projections for high-net-worth service procurement and vendor due diligence"
+ },
+ {
+  "topic_id": 31,
+  "text": "How can I figure out if a high-cost service is worth the investment and how do I find the right provider for my needs?"
+ },
+ {
+  "topic_id": 31,
+  "text": "service costs returns needs research clients high net worth"
+ },
+ {
+  "topic_id": 32,
+  "text": "Debt avalanche vs snowball strategies for high-interest revolving credit and student loan amortization relative to emergency liquidity reserves"
+ },
+ {
+  "topic_id": 32,
+  "text": "Should I prioritize paying off high-interest credit card debt immediately or save up an emergency fund first?"
+ },
+ {
+  "topic_id": 32,
+  "text": "credit card debt payoff emergency fund priority high interest loans"
+ },
+ {
+  "topic_id": 33,
+  "text": "non-owner-occupied mortgage qualification rent-to-mortgage coverage ratio property management lease maintenance obligations"
+ },
+ {
+  "topic_id": 33,
+  "text": "Can I get a mortgage on a property I don't own yet if the rent doesn't cover the loan payments, and how do I manage it until I can sell?"
+ },
+ {
+  "topic_id": 33,
+  "text": "mortgage insurance owner occupied loan 50% down condo rent support property management lease"
+ },
+ {
+  "topic_id": 34,
+  "text": "short selling mechanics vs long-only position holding stop-loss take-profit thresholds"
+ },
+ {
+  "topic_id": 34,
+  "text": "How do I profit from a stock price dropping if I don't own it yet, and should I sell my current holdings if I think the market is going to crash?"
+ },
+ {
+  "topic_id": 34,
+  "text": "stock price drop sell high buy low shorting stop loss maximum gain"
+ },
+ {
+  "topic_id": 35,
+  "text": "epistemic uncertainty quantification probabilistic negation modal operators \"maybe, but probably not\" counterfactual reasoning"
+ },
+ {
+  "topic_id": 35,
+  "text": "When is it more accurate to say \"maybe, but probably not\" instead of a definitive yes or no?"
+ },
+ {
+  "topic_id": 35,
+  "text": "maybe probably not negation uncertainty \"this is not the case"
+ },
+ {
+  "topic_id": 36,
+  "text": "federal vs state income tax deduction eligibility business tax filing divergence IRS state law conformity"
+ },
+ {
+  "topic_id": 36,
+  "text": "Can I deduct state income taxes on my federal return, and do state rules for business taxes always match the IRS?"
+ },
+ {
+  "topic_id": 36,
+  "text": "state income tax federal deduction business tax IRS state law mismatch standard deduction"
+ },
+ {
+  "topic_id": 37,
+  "text": "bid-ask spread execution mechanics market order fill conditions market maker quote adjustment"
+ },
+ {
+  "topic_id": 37,
+  "text": "Do I always have to buy at the ask price and sell at the bid price when placing a market order?"
+ },
+ {
+  "topic_id": 37,
+  "text": "bid ask price market order buy sell execution"
+ },
+ {
+  "topic_id": 38,
+  "text": "global topic id 38 representative sentences answer etc cluster analysis"
+ },
+ {
+  "topic_id": 38,
+  "text": "What are the representative sentences for global topic id 38?"
+ },
+ {
+  "topic_id": 38,
+  "text": "topic 38 answer etc sentences"
+ },
+ {
+  "topic_id": 39,
+  "text": "legal enforceability of trustee form requirements litigation documentation liability mitigation"
+ },
+ {
+  "topic_id": 39,
+  "text": "Should I hire a lawyer to handle the paperwork if I'm not sure if the trustee can legally require that form?"
+ },
+ {
+  "topic_id": 39,
+  "text": "lawyer paperwork trustee form legal wrangling documentation"
+ },
+ {
+  "topic_id": 40,
+  "text": "trade-off analysis between debt minimization and liquidity buffers: impact of minimum payment constraints on financial flexibility and the 10% income savings heuristic"
+ },
+ {
+  "topic_id": 40,
+  "text": "Is it better to be completely debt-free with small savings or to have more debt but a larger emergency fund?"
+ },
+ {
+  "topic_id": 40,
+  "text": "debt free living savings minimum payments financial flexibility 10% income rule"
+ },
+ {
+  "topic_id": 41,
+  "text": "closing salutations \"I hope this helps\" \"Hope this helps\" \"comment with any more questions\" corpus frequency"
+ },
+ {
+  "topic_id": 41,
+  "text": "What are the most common polite phrases used to end a helpful response or comment?"
+ },
+ {
+  "topic_id": 41,
+  "text": "I hope this helps Hope this helps comment questions"
+ },
+ {
+  "topic_id": 42,
+  "text": "comparative expense ratio and transaction fee analysis of Vanguard versus Fidelity no-load mutual funds and brokerage account fee waivers"
+ },
+ {
+  "topic_id": 42,
+  "text": "Are Vanguard's mutual funds cheaper than Fidelity's, and do I have to pay transaction fees to buy them with a brokerage account?"
+ },
+ {
+  "topic_id": 42,
+  "text": "Vanguard Fidelity mutual funds low fees no load transaction fees brokerage account"
+ },
+ {
+  "topic_id": 43,
+  "text": "options trading lifecycle buy to open sell to close short position premium loss automatic exercise ex-dividend date"
+ },
+ {
+  "topic_id": 43,
+  "text": "How do I close an options position if I bought it to open or shorted it, and what happens when an option is automatically exercised near expiration?"
+ },
+ {
+  "topic_id": 43,
+  "text": "options buy to open sell to close short exercise premium ex-dividend"
+ },
+ {
+  "topic_id": 44,
+  "text": "compound interest calculation periodic contribution monthly deposit nominal annual rate effective yield tax-adjusted return"
+ },
+ {
+  "topic_id": 44,
+  "text": "How much money will I have if I deposit a fixed amount every month for several years at a specific interest rate?"
+ },
+ {
+  "topic_id": 44,
+  "text": "interest rate monthly deposit future value compound return"
+ },
+ {
+  "topic_id": 45,
+  "text": "consumer decision-making heuristics salesperson pressure tactics price anchoring verification strategies"
+ },
+ {
+  "topic_id": 45,
+  "text": "How can I avoid being pressured into a bad deal by a salesperson and what are the best ways to verify the accuracy of their claims?"
+ },
+ {
+  "topic_id": 45,
+  "text": "salesperson tactics verify price range purchase decision no guarantee"
+ },
+ {
+  "topic_id": 46,
+  "text": "1099 contractor effective hourly rate calculation accounting for self-employment tax and 401k contribution percentages"
+ },
+ {
+  "topic_id": 46,
+  "text": "How do I calculate my actual take-home pay as a 1099 worker and how much should I save for an emergency fund?"
+ },
+ {
+  "topic_id": 46,
+  "text": "1099 income tax 401k match emergency fund six months savings"
+ },
+ {
+  "topic_id": 47,
+  "text": "stock split adjustment per-share valuation holding period assumptions dividend yield cash cow pricing"
+ },
+ {
+  "topic_id": 47,
+  "text": "How do I calculate the current value of my shares after a split and compare it to the original price per share?"
+ },
+ {
+  "topic_id": 47,
+  "text": "price per share split 7 for one $84K $120 holding period 20 years dividend"
+ }
+]

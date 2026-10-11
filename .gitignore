@@ -6,6 +6,13 @@ __pycache__/
 .env
 
 output/
+archive_runs/
+output_experiments/**/qdrant_db/
+output_experiments/**/embeddings/
+output_experiments/**/chunks.json
+output_experiments/**/data/
+output_experiments/**/eval_checkpoint.json
+output_experiments/hotpotqa_checkpoint_backup/
 full_data_dump/
 data_samples/
 *.csv
