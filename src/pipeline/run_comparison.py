@@ -667,6 +667,7 @@ def run_evaluation_stage(
     report_md_path: str | None = None,
     report_metadata: dict | None = None,
     reset_checkpoint: bool = False,
+    max_claims_per_cell: int | None = None,
 ) -> list:
     """Run the ablation matrix (dense_only / hybrid / queries_only) for the methods."""
     collections = [METHODS[m]["collection"] for m in methods]
@@ -694,6 +695,7 @@ def run_evaluation_stage(
         report_md_path=report_md_path,
         report_metadata=report_metadata,
         reset_checkpoint=reset_checkpoint,
+        max_claims_per_cell=max_claims_per_cell,
     )
     return summaries
 
@@ -874,6 +876,15 @@ def main() -> None:
             "eval cell instead of resuming."
         ),
     )
+    parser.add_argument(
+        "--max-claims-per-cell",
+        type=int,
+        default=None,
+        help=(
+            "Evaluate pending cells on only the first N claims, keeping cells "
+            "already completed in the checkpoint (compare them on the same prefix)."
+        ),
+    )
 
     args = parser.parse_args()
     methods = _validate_methods(args.methods)
@@ -952,6 +963,7 @@ def main() -> None:
         "boundary_chunker_model": LLM_MODEL_NAME,
         "boundary_similarity_threshold": BOUNDARY_SIMILARITY_THRESHOLD,
         "anchor_llm_model": ANCHOR_LLM_MODEL_NAME,
+        "max_claims_per_cell": args.max_claims_per_cell,
     }
     summaries = run_evaluation_stage(
         methods=methods,
@@ -969,6 +981,7 @@ def main() -> None:
         report_md_path=args.comparison_md,
         report_metadata=metadata,
         reset_checkpoint=args.reset_eval_checkpoint,
+        max_claims_per_cell=args.max_claims_per_cell,
     )
     if not summaries:
         print("Ablation evaluation produced no results.")

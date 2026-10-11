@@ -1177,6 +1177,29 @@ def in_progress_matches_claims(in_progress: dict[str, Any], claims: list[dict]) 
     return True
 
 
+def truncate_in_progress(
+    in_progress: dict[str, Any], n_claims: int, top_k: int,
+) -> dict[str, Any]:
+    """Keep the first ``n_claims`` per-claim rows and recompute the running sums."""
+    rows = list(in_progress.get("detailed_results") or [])[:n_claims]
+    hits = 0
+    mrr_sum = 0.0
+    prec_sum = 0.0
+    for row in rows:
+        gt = set(str(row.get("ground_truth_doc_id") or "").split(","))
+        doc_ids = [str(r["doc_id"]) for r in row.get("top_k_results") or []]
+        hits += int(bool(row.get("is_hit")))
+        mrr_sum += reciprocal_rank_score(gt, doc_ids, top_k)
+        prec_sum += precision_at_k_score(gt, doc_ids, top_k)
+    return {
+        **in_progress,
+        "detailed_results": rows,
+        "hits": hits,
+        "mrr_sum": mrr_sum,
+        "precision_sum": prec_sum,
+    }
+
+
 def _cell_key(collection: str, requested_mode: str) -> tuple[str, str]:
     """Identity of one ablation matrix cell."""
     return (collection, requested_mode)
@@ -1458,6 +1481,7 @@ def run_ablation_evaluation(
     report_metadata: dict[str, Any] | None = None,
     reset_checkpoint: bool = False,
     flush_every: int = EVAL_CHECKPOINT_FLUSH_EVERY,
+    max_claims_per_cell: int | None = None,
 ) -> list[CollectionEvalSummary]:
     """Run the ablation matrix and return one summary per (collection, mode) cell.
 
@@ -1480,6 +1504,11 @@ def run_ablation_evaluation(
     When ``checkpoint_path`` or ``report_json_path`` is set, completed cells
     and in-progress claim batches are flushed to disk so a killed process
     can resume instead of restarting the matrix.
+
+    ``max_claims_per_cell`` evaluates pending cells on only the first N
+    claims of the (fingerprinted) claim list, so a large dataset can be
+    finished on a common prefix without invalidating cells already
+    completed on the full list.
     """
     if mode not in SUPPORTED_MODES:
         raise ValueError(
@@ -1634,15 +1663,18 @@ def run_ablation_evaluation(
                 run_mode,
                 effective,
             )
+            cell_claims = claims[:max_claims_per_cell] if max_claims_per_cell else claims
             in_prog = ckpt.get("in_progress")
             resume_state = None
             if (
                 isinstance(in_prog, dict)
                 and in_prog.get("collection") == coll
                 and in_prog.get("requested_mode") == run_mode
-                and in_progress_matches_claims(in_prog, claims)
             ):
-                resume_state = in_prog
+                if len(in_prog.get("detailed_results") or []) > len(cell_claims):
+                    in_prog = truncate_in_progress(in_prog, len(cell_claims), top_k)
+                if in_progress_matches_claims(in_prog, cell_claims):
+                    resume_state = in_prog
 
             def _on_progress(payload: dict[str, Any]) -> None:
                 ckpt["in_progress"] = payload
@@ -1654,7 +1686,7 @@ def run_ablation_evaluation(
                 model=model,
                 collection_name=coll,
                 mode=run_mode,
-                claims=claims,
+                claims=cell_claims,
                 top_k=top_k,
                 cross_encoder=cross_encoder,
                 rerank_candidates=rerank_candidates,

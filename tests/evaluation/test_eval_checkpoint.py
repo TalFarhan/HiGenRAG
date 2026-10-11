@@ -16,6 +16,7 @@ from src.evaluation.evaluation_framework import (
     load_eval_checkpoint,
     run_single_collection_evaluation,
     save_eval_checkpoint,
+    truncate_in_progress,
 )
 
 
@@ -23,6 +24,36 @@ def test_default_checkpoint_sits_beside_report() -> None:
     report = Path("output/hotpotqa/comparison_report.json")
     assert default_eval_checkpoint_path(report).name == "eval_checkpoint.json"
     assert default_eval_checkpoint_path(report).parent == report.resolve().parent
+
+
+def test_truncate_in_progress_recomputes_sums() -> None:
+    def row(cid: str, gt: str, docs: list[str], hit: bool) -> dict:
+        return {
+            "claim_id": cid,
+            "ground_truth_doc_id": gt,
+            "is_hit": hit,
+            "top_k_results": [{"doc_id": d, "score": 0.0} for d in docs],
+        }
+
+    state = {
+        "collection": "c",
+        "requested_mode": "hybrid",
+        "hits": 3,
+        "mrr_sum": 9.0,
+        "precision_sum": 9.0,
+        "detailed_results": [
+            row("q1", "a", ["x", "a", "y"], True),
+            row("q2", "b,c", ["b", "c", "z"], True),
+            row("q3", "d", ["d", "x", "y"], True),
+        ],
+    }
+    out = truncate_in_progress(state, 2, top_k=3)
+
+    assert [r["claim_id"] for r in out["detailed_results"]] == ["q1", "q2"]
+    assert out["hits"] == 2
+    assert out["mrr_sum"] == 0.5 + 1.0
+    assert abs(out["precision_sum"] - (1 / 3 + 2 / 3)) < 1e-9
+    assert in_progress_matches_claims(out, [{"claim_id": "q1"}, {"claim_id": "q2"}])
 
 
 def test_fingerprint_mismatch_starts_empty(tmp_path: Path) -> None:
