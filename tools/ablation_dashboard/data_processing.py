@@ -558,15 +558,16 @@ def build_metrics_dataframe(load_results: list[ReportLoadResult]) -> tuple[pd.Da
 
 
 QASPER_DATASET = "qasper"
-QASPER_HIT_METRIC = "para_hit@3"
+QASPER_HIT_METRIC = "sent_hit@B512"
 
 
 def load_qasper_anchor_report(experiments_root: str | Path | None = None) -> ReportLoadResult:
     """QASPER rows for the main grid from the newest ``qasper_anchors*/results.json``.
 
-    QASPER is scored on evidence paragraphs within the question's own paper, so only
-    Hit@3 has a counterpart (``para_hit@3``); MRR and P@3 are left empty. A full run
-    (``qasper_anchors``) is preferred over the pilot.
+    QASPER chunk sizes differ by up to 20x between methods, so a top-k hit mostly rewards
+    large chunks. The Hit column therefore carries the equal-token-budget evidence-sentence
+    hit (``sent_hit@B512``); MRR and P@3 are left empty. A full run (``qasper_anchors``)
+    is preferred over the pilot.
     """
     root = Path(experiments_root) if experiments_root else REPO_ROOT / EXPERIMENTS_DIR_NAME
     candidates = sorted(root.glob("qasper_anchors*/results.json"), key=lambda p: (p.parent.name != "qasper_anchors",
@@ -582,7 +583,7 @@ def load_qasper_anchor_report(experiments_root: str | Path | None = None) -> Rep
         return ReportLoadResult(ReportLoadStatus.MALFORMED, QASPER_DATASET, "qasper_anchors",
                                 message=f"Could not read {path}: {exc}")
     n_questions = payload.get("n_questions")
-    rows = []
+    rows: list[MetricRow] = []
     for method, modes in means.items():
         for mode, metrics in modes.items():
             hit = metrics.get(QASPER_HIT_METRIC)
@@ -595,7 +596,7 @@ def load_qasper_anchor_report(experiments_root: str | Path | None = None) -> Rep
                 mrr=None,
                 precision_at_3=None,
                 total_claims=n_questions,
-                hits=round(hit * n_questions) if hit is not None and n_questions else None,
+                hits=None,
                 source="qasper_anchors",
             ))
     return ReportLoadResult(
@@ -650,7 +651,9 @@ def load_all_datasets(
             meta = qasper.metadata
             warnings.append(
                 f"[qasper] Shown from `{meta['run']}` ({meta['n_papers']} papers, {meta['n_questions']} questions), "
-                "retrieval within each paper. Hit@3 = a top-3 chunk covers a gold evidence paragraph; "
+                "retrieval within each paper. For QASPER the Hit@3 column holds the equal-budget evidence hit: "
+                "each method returns its top chunks up to 512 tokens, and a hit means the highlighted evidence "
+                "sentence is covered. Top-3 is not used because chunk sizes differ by up to 20x between methods. "
                 "MRR and P@3 are not computed for QASPER and show as empty."
             )
 
