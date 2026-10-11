@@ -47,7 +47,7 @@ TABLE_METRIC_COLUMNS = ["Hit@3", "MRR", "P@3"]
 @st.cache_data(show_spinner="Loading ablation reports…")
 def load_dashboard_data() -> DashboardLoadResult:
     """Load and cache all dataset metrics from the output directory."""
-    return load_all_datasets()
+    return load_all_datasets(include_qasper=True)
 
 
 @st.cache_data(show_spinner="Loading min256 reports…")
@@ -68,7 +68,7 @@ def render_status_banner(warnings: list[str]) -> None:
     for message in warnings:
         if "fell back to markdown" in message.lower():
             st.warning(message)
-        elif any(s in message.lower() for s in ("not found", "no datasets", "same first")):
+        elif any(s in message.lower() for s in ("not found", "no datasets", "same first", "shown from")):
             st.info(message)
         else:
             st.warning(message)

@@ -77,6 +77,7 @@ MODE_LABELS: dict[str, str] = {
 DATASET_LABELS: dict[str, str] = {
     "fiqa": "FiQA",
     "hotpotqa": "HotpotQA",
+    "qasper": "QASPER",
     "scifact": "SciFact",
     "topiocqa": "TopiOCQA",
 }
@@ -98,6 +99,7 @@ SUFFIX_COLORS: dict[str, str] = {
 DATASET_COLORS: dict[str, str] = {
     "fiqa": "#006D77",
     "hotpotqa": "#E29578",
+    "qasper": "#9B2226",
     "scifact": "#0A9396",
     "topiocqa": "#64748B",
 }

@@ -45,7 +45,7 @@ QASPER_ORDER: tuple[str, ...] = (
     "gmm_local", "random_like_gmm_local", "gmm_local_min256",
     "llm_boundary", "llm_boundary_min256",
 )
-DATASET_ORDER: tuple[str, ...] = ("scifact", "fiqa", "topiocqa", "hotpotqa")
+DATASET_ORDER: tuple[str, ...] = ("scifact", "fiqa", "topiocqa", "hotpotqa", "qasper")
 PERCENT_METRICS = frozenset({"hit_at_3", "precision_at_3"})
 SIG_MARK = " *"
 
