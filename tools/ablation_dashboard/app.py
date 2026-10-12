@@ -134,9 +134,22 @@ def render_comparison_charts(filtered_df: pd.DataFrame, selected_metrics: list[s
     if filtered_df.empty:
         render_empty_state("No data matches the current filters.")
         return
+    qasper_only = set(filtered_df["dataset"]) == {"qasper"}
     for metric in selected_metrics:
+        if filtered_df[metric].isna().all():
+            st.info(
+                f"{METRIC_LABELS.get(metric, metric)} is not computed for "
+                f"{', '.join(sorted(filtered_df['dataset_label'].unique()))}."
+            )
+            continue
         fig = build_comparison_chart(filtered_df, metric)
+        if qasper_only and metric == "hit_at_3":
+            label = "Evidence-sentence hit @ 512-token budget (%)"
+            fig.update_layout(title_text="QASPER: evidence-sentence hit at an equal 512-token budget, by method")
+            fig.update_yaxes(title_text=label)
         st.plotly_chart(fig, width="stretch", key=f"comparison_chart_{metric}")
+        if metric == "hit_at_3" and "qasper" in set(filtered_df["dataset"]) and not qasper_only:
+            st.caption("For QASPER the Hit@3 bars show the evidence-sentence hit at an equal 512-token budget.")
 
 
 def render_table_section(filtered_df: pd.DataFrame) -> None:
