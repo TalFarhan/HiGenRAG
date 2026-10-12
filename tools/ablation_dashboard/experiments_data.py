@@ -238,6 +238,67 @@ def load_doc_budget() -> pd.DataFrame:
                         "value": value,
                         **_test_fields(tests.get(metric)),
                     })
+    for path, payload in _size_control_payloads():
+        for retriever, methods in payload["retrievers"].items():
+            for method in SIZE_CONTROLS:
+                entry = methods.get(method)
+                if not entry:
+                    continue
+                tests = entry.get("vs_fixed_token") or {}
+                for metric, value in entry["means"].items():
+                    family, size = _metric_family_and_size(metric)
+                    records.append({
+                        "dataset": payload["dataset"],
+                        "dataset_label": dataset_label(payload["dataset"]),
+                        "retriever": retriever,
+                        "method": method,
+                        "method_label": method_label(method),
+                        "metric": metric,
+                        "family": family,
+                        "size": size,
+                        "value": value,
+                        **_test_fields(tests.get(metric)),
+                    })
+    return pd.DataFrame.from_records(records)
+
+
+SIZE_CONTROLS: tuple[str, ...] = ("fixed_128", "random_like_gmm")
+
+
+def _size_control_payloads() -> list[tuple[Path, dict[str, Any]]]:
+    out = []
+    for path in sorted(experiments_dir().glob("*_size_controls/results.json")):
+        payload = _read_json(path)
+        if payload:
+            out.append((path, payload))
+    return out
+
+
+def load_size_controls() -> pd.DataFrame:
+    """``semantic_gmm_multi`` minus each size-matched control, per dataset x retriever x budget."""
+    records = []
+    for _path, payload in _size_control_payloads():
+        for retriever, methods in payload["retrievers"].items():
+            for control in SIZE_CONTROLS:
+                tests = (methods.get(control) or {}).get("vs_semantic_gmm_multi") or {}
+                for metric, test in tests.items():
+                    family, size = _metric_family_and_size(metric)
+                    if family != "budget_hit":
+                        continue
+                    fields = _test_fields(test)
+                    records.append({
+                        "dataset": payload["dataset"],
+                        "dataset_label": dataset_label(payload["dataset"]),
+                        "retriever": retriever,
+                        "control": control,
+                        "control_label": method_label(control),
+                        "budget": size,
+                        "gmm_minus_control": -fields["delta"],
+                        "ci_low": -fields["ci_high"],
+                        "ci_high": -fields["ci_low"],
+                        "p_value": fields["p_value"],
+                        "significant": fields["significant"],
+                    })
     return pd.DataFrame.from_records(records)
 
 

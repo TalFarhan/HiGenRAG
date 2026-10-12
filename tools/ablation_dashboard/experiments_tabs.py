@@ -21,6 +21,7 @@ from tools.ablation_dashboard.experiments_data import (
     load_qasper_controls,
     load_quick_fixes,
     load_run_log,
+    load_size_controls,
     method_label,
     scan_result_inventory,
 )
@@ -30,9 +31,11 @@ FINDINGS_FILENAME = "findings.md"
 
 METHOD_ORDER: tuple[str, ...] = (
     "fixed_token",
+    "fixed_128",
     "llm_boundary",
     "llm_boundary_min256",
     "semantic_gmm_multi",
+    "random_like_gmm",
     "semantic_gmm_multi_min256",
     "semantic_gmm_multi_forced",
     "semantic_gmm_entities",
@@ -56,6 +59,7 @@ def _cached(loader_name: str):
         "chunk_stats": load_chunk_stats,
         "quick_fixes": load_quick_fixes,
         "doc_budget": load_doc_budget,
+        "size_controls": load_size_controls,
         "qasper": load_qasper,
         "qasper_controls": load_qasper_controls,
         "qasper_anchors": load_qasper_anchors,
@@ -243,6 +247,36 @@ def render_quick_fixes_tab() -> None:
 # Doc-dedup and token budget
 # ---------------------------------------------------------------------------
 
+def _render_size_controls(retriever: str) -> None:
+    controls = _cached("size_controls")
+    if controls.empty:
+        return
+    st.subheader("Semantic boundaries vs size-matched controls")
+    st.markdown(
+        "Two chunkings without semantic logic: `fixed_128`, and random sentence boundaries that reuse each "
+        "document's `semantic_gmm_multi` chunk sizes. Cells show **GMM minus control** in budget hit "
+        "(95% CI, p). Values near zero mean the GMM gain under an equal budget comes from chunk size, not from "
+        "where the boundaries are placed. The QASPER equivalent is in the QASPER tab."
+    )
+    rows = controls[controls["retriever"] == retriever].copy()
+    if rows.empty:
+        st.info("No size-control results for this retriever.")
+        return
+    rows["cell"] = [
+        f"{d * 100:+.1f}% [{lo * 100:+.1f}, {hi * 100:+.1f}] p={p:.3f}" + (SIG_MARK if s else "")
+        for d, lo, hi, p, s in zip(rows["gmm_minus_control"], rows["ci_low"], rows["ci_high"], rows["p_value"],
+                                   rows["significant"])
+    ]
+    rows["row"] = rows["dataset_label"] + " - " + rows["control_label"]
+    order = [f"{DATASET_LABELS.get(d, d)} - {method_label(c)}" for d in DATASET_ORDER
+             for c in ("fixed_128", "random_like_gmm")]
+    pivot = rows.pivot_table(index="row", columns="budget", values="cell", aggfunc="first")
+    pivot = pivot.reindex(index=[r for r in order if r in pivot.index], columns=sorted(pivot.columns))
+    pivot.columns = [f"B={b}" for b in pivot.columns]
+    st.dataframe(pivot.fillna("–"), width="stretch")
+    st.caption("`*` = significant (paired randomization, p < 0.05), uncorrected for the number of comparisons.")
+
+
 def render_doc_budget_tab() -> None:
     df = _cached("doc_budget")
     if df.empty:
@@ -284,6 +318,8 @@ def render_doc_budget_tab() -> None:
                       sig_col="significant" if percent else None),
         width="stretch",
     )
+
+    _render_size_controls(retriever)
 
     st.subheader("Production view and doc-dedup")
     view_metrics = ["chunk_hit@3", "chunk_rr@3", "doc_hit@1", "doc_hit@3", "doc_hit@10", "doc_rr@10",

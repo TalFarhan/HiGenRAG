@@ -65,6 +65,8 @@ SUFFIX_LABELS: dict[str, str] = {
     "semantic_gmm_multi_min256": "Semantic GMM (Global, min256)",
     "enriched_chunks": "Semantic GMM (legacy)",
     "enriched_chunks_forced": "Semantic GMM Forced (legacy)",
+    "fixed_128": "Fixed 128 (control)",
+    "random_like_gmm": "Random boundaries, GMM sizes (control)",
 }
 
 MODE_LABELS: dict[str, str] = {
@@ -94,6 +96,8 @@ SUFFIX_COLORS: dict[str, str] = {
     "semantic_gmm_multi_min256": "#003F45",
     "semantic_gmm": "#006D77",
     "semantic_gmm_forced": "#83C5BE",
+    "fixed_128": "#F4A261",
+    "random_like_gmm": "#E63946",
 }
 
 DATASET_COLORS: dict[str, str] = {

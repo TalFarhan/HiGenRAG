@@ -188,6 +188,8 @@ def run(args: argparse.Namespace) -> dict[str, Any]:
     claims = load_claims_with_ground_truth(
         load_indexed_doc_ids(dataset_name=slug), sample_size=args.sample_size, dataset_name=slug,
     )
+    if args.max_claims:
+        claims = claims[:args.max_claims]
     logger.info("Loaded %d claims", len(claims))
 
     cache_dir = Path(args.out_dir) / "rankings"
@@ -290,6 +292,8 @@ def main() -> None:
     parser.add_argument("--out-dir", required=True)
     parser.add_argument("--methods", nargs="*", default=None)
     parser.add_argument("--sample-size", type=int, default=None)
+    parser.add_argument("--max-claims", type=int, default=None,
+                        help="Keep the first N claims in evaluation order (matches --max-claims-per-cell)")
     parser.add_argument("--skip-bm25", action="store_true")
     args = parser.parse_args()
 
