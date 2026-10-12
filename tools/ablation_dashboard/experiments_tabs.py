@@ -181,7 +181,7 @@ def render_min256_tab(main_df: pd.DataFrame) -> None:
     )
     fig.update_traces(textposition="outside", cliponaxis=False)
     fig.update_layout(height=460)
-    st.plotly_chart(fig, width="stretch")
+    st.plotly_chart(fig, width="stretch", key="min256_chart")
 
     stats = _cached("chunk_stats")
     if not stats.empty:
@@ -240,7 +240,7 @@ def render_quick_fixes_tab() -> None:
     )
     fig.add_hline(y=0, line_color="black", line_width=1)
     fig.update_layout(height=520, xaxis_tickangle=-20)
-    st.plotly_chart(fig, width="stretch")
+    st.plotly_chart(fig, width="stretch", key="quick_fixes_chart")
 
 
 # ---------------------------------------------------------------------------
@@ -310,7 +310,7 @@ def render_doc_budget_tab() -> None:
     )
     fig.update_xaxes(tickvals=sorted(budget["size"].unique()))
     fig.update_layout(height=460)
-    st.plotly_chart(fig, width="stretch")
+    st.plotly_chart(fig, width="stretch", key="doc_budget_chart")
     st.dataframe(
         _marked_pivot(budget, "method_label", "metric", "value", percent,
                       _method_labels_in_order(budget["method"]),
@@ -373,7 +373,7 @@ def render_qasper_tab() -> None:
     )
     fig.update_xaxes(tickvals=sorted(budget["size"].unique()))
     fig.update_layout(height=480)
-    st.plotly_chart(fig, width="stretch")
+    st.plotly_chart(fig, width="stretch", key="qasper_budget_chart")
 
     budget["cell"] = budget["value"].map(lambda v: _fmt(v, True))
     budget.loc[budget["sig_vs_fixed_512"], "cell"] += " *"
@@ -516,7 +516,7 @@ def render_anchor_fusion_tab() -> None:
     dense_value = first["dense_hit_at_3" if percent else "dense_mrr"] * (100 if percent else 1)
     fig.add_hline(y=dense_value, line_dash="dash", line_color="black", annotation_text="dense_only")
     fig.update_layout(height=480, xaxis_tickangle=-25)
-    st.plotly_chart(fig, width="stretch")
+    st.plotly_chart(fig, width="stretch", key="anchor_fusion_chart")
 
     table = subset.copy()
     table["cell"] = table[metric].map(lambda v: _fmt(v, percent))

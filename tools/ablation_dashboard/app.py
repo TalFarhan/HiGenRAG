@@ -136,7 +136,7 @@ def render_comparison_charts(filtered_df: pd.DataFrame, selected_metrics: list[s
         return
     for metric in selected_metrics:
         fig = build_comparison_chart(filtered_df, metric)
-        st.plotly_chart(fig, width="stretch")
+        st.plotly_chart(fig, width="stretch", key=f"comparison_chart_{metric}")
 
 
 def render_table_section(filtered_df: pd.DataFrame) -> None:
