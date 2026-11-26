@@ -9,6 +9,11 @@ __pycache__/
 !.env.example
 output/
 output_experiments/
+archive_runs/
+docs/
+notebooks/
+full_data_dump/
+data_samples/
 *.log
 .DS_Store
 Thumbs.db

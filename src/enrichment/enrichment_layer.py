@@ -4,7 +4,7 @@ Enrichment Layer – shared post-chunking pipeline for the RAG ablation study.
 This module factors the topic discovery + anchor query generation logic out
 of ``semantic_chunker.py`` and ``generative_threading.py`` so it can be
 applied to ANY pre-formed list of chunks (character splitter, sentence
-window, LLM boundary, or our custom semantic chunker).
+window, the semantic boundary chunker, or the GMM chunker).
 
 Public API
 ----------

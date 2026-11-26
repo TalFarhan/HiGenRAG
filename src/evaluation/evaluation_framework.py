@@ -591,7 +591,7 @@ def run_evaluation(
     if compare_baseline and BASELINE_COLLECTION not in existing:
         logger.warning(
             "Collection %r missing - skipping baseline metrics. "
-            "Index it with `python -m src.legacy.baseline_pipeline` or pass --enriched-only.",
+            "Index the baseline collection first, or pass --enriched-only.",
             BASELINE_COLLECTION,
         )
         compare_baseline = False
