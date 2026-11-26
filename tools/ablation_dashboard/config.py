@@ -11,8 +11,17 @@ DEFAULT_OUTPUT_DIR = "output"
 OUTPUT_DIR_ENV_VAR = "ABLATION_OUTPUT_DIR"
 EXPERIMENTS_DIR_NAME = "output_experiments"
 
-# Canonical method identifiers shown in the dashboard (research method names).
-COLLECTION_SUFFIXES: tuple[str, ...] = (
+# The four chunkers that were run on all five datasets. The main charts show only these.
+CORE_METHODS: tuple[str, ...] = (
+    "fixed_token",
+    "llm_boundary",
+    "semantic_gmm_multi",
+    "semantic_gmm_local_multi",
+)
+# Same cuts, plus the full-coverage anchor assignment. Forced does not change the
+# chunk boundaries; every chunk receives its majority-topic query. This is the
+# comparison that answers whether a query can stand in for the chunk body.
+ANCHOR_QUERY_METHODS: tuple[str, ...] = (
     "fixed_token",
     "llm_boundary",
     "semantic_gmm_multi",
@@ -21,6 +30,16 @@ COLLECTION_SUFFIXES: tuple[str, ...] = (
     "semantic_gmm_local_multi_forced",
     "semantic_gmm_entities",
 )
+# Same four cuts under the names used in the QASPER chunking reports.
+QASPER_CORE_METHODS: tuple[str, ...] = (
+    "fixed_512",
+    "llm_boundary",
+    "gmm_global",
+    "gmm_local",
+)
+
+# Canonical method identifiers shown in the dashboard (research method names).
+COLLECTION_SUFFIXES: tuple[str, ...] = CORE_METHODS
 
 # Collection-name suffixes in comparison_report.json map onto the canonical methods.
 # Reports store Qdrant collection names (e.g. fiqa_llm_chunks) rather than method ids.
@@ -52,8 +71,8 @@ RETRIEVAL_MODES: tuple[str, ...] = ("dense_only", "hybrid", "queries_only", "den
 
 SUFFIX_LABELS: dict[str, str] = {
     "fixed_token": "Fixed Token",
-    "llm_boundary": "LLM Boundary",
-    "llm_chunks": "LLM Boundary",
+    "llm_boundary": "Semantic",
+    "llm_chunks": "Semantic",
     "semantic_gmm": "Semantic GMM (legacy)",
     "semantic_gmm_forced": "Semantic GMM Forced (legacy)",
     "semantic_gmm_multi": "Semantic GMM (Global)",
@@ -61,7 +80,7 @@ SUFFIX_LABELS: dict[str, str] = {
     "semantic_gmm_local_multi": "Semantic GMM (Local)",
     "semantic_gmm_local_multi_forced": "Semantic GMM (Local, Forced)",
     "semantic_gmm_entities": "Semantic GMM + Entities",
-    "llm_boundary_min256": "LLM Boundary (min256)",
+    "llm_boundary_min256": "Semantic (min256)",
     "semantic_gmm_multi_min256": "Semantic GMM (Global, min256)",
     "enriched_chunks": "Semantic GMM (legacy)",
     "enriched_chunks_forced": "Semantic GMM Forced (legacy)",

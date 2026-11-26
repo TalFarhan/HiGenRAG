@@ -56,8 +56,8 @@ QASPER_METHOD_LABELS: dict[str, str] = {
     "gmm_local": "GMM local",
     "random_like_gmm_local": "Random control (GMM local sizes)",
     "gmm_local_min256": "GMM local min256",
-    "llm_boundary": "LLM boundary",
-    "llm_boundary_min256": "LLM boundary min256",
+    "llm_boundary": "Semantic",
+    "llm_boundary_min256": "Semantic min256",
 }
 _QASPER_CONTROL_FILES: dict[str, str] = {
     "semantic_vs_control.md": "dense",

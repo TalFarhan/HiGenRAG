@@ -36,15 +36,7 @@ def _metric_label(metric: str) -> str:
 
 def _approach_label_order() -> list[str]:
     """Stable left-to-right method order on the x-axis."""
-    ordered = [SUFFIX_LABELS[s] for s in COLLECTION_SUFFIXES if s in SUFFIX_LABELS]
-    extras = [label for key, label in SUFFIX_LABELS.items() if key not in COLLECTION_SUFFIXES]
-    seen: set[str] = set()
-    result: list[str] = []
-    for label in ordered + extras:
-        if label not in seen:
-            seen.add(label)
-            result.append(label)
-    return result
+    return [SUFFIX_LABELS[s] for s in COLLECTION_SUFFIXES if s in SUFFIX_LABELS]
 
 
 def _mode_label_order() -> list[str]:

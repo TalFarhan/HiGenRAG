@@ -13,6 +13,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from tools.ablation_dashboard.config import (  # noqa: E402
+    CORE_METHODS,
     METRIC_COLUMNS,
     METRIC_LABELS,
     METHODOLOGY_FILENAME,
@@ -25,14 +26,10 @@ from tools.ablation_dashboard.data_processing import (  # noqa: E402
     apply_filters,
     load_all_datasets,
 )
-from tools.ablation_dashboard.experiments_data import load_min256_metrics  # noqa: E402
 from tools.ablation_dashboard.experiments_tabs import (  # noqa: E402
-    render_anchor_fusion_tab,
     render_doc_budget_tab,
-    render_min256_tab,
     render_overview_tab,
     render_qasper_tab,
-    render_quick_fixes_tab,
     render_runs_tab,
 )
 from tools.ablation_dashboard.visualization import (  # noqa: E402
@@ -48,12 +45,6 @@ TABLE_METRIC_COLUMNS = ["Hit@3", "MRR", "P@3"]
 def load_dashboard_data() -> DashboardLoadResult:
     """Load and cache all dataset metrics from the output directory."""
     return load_all_datasets(include_qasper=True)
-
-
-@st.cache_data(show_spinner="Loading min256 reports…")
-def load_min256_data() -> pd.DataFrame:
-    """Load and cache the ``*_min256`` comparison reports from output_experiments."""
-    return load_min256_metrics()
 
 
 @st.cache_data
@@ -224,53 +215,46 @@ def main() -> None:
     )
     st.title("RAG Ablation Study Dashboard")
     st.caption(
-        "Read-only view of the main ablation (`output/{dataset}/comparison_report.json`) and the follow-up "
-        "experiments (`output_experiments/`). The sidebar filters apply to the Main ablation tab only."
+        "Four chunkers that were run on all five datasets: Fixed Token (512), Semantic, "
+        "Semantic GMM (Global), and Semantic GMM (Local). The sidebar filters apply to the Main ablation tab only."
     )
 
     load_result = load_dashboard_data()
     render_status_banner(load_result.warnings)
+    metrics_df = load_result.metrics_df
+    if not metrics_df.empty:
+        metrics_df = metrics_df[metrics_df["approach"].isin(CORE_METHODS)].reset_index(drop=True)
+    datasets = sorted(metrics_df["dataset"].unique().tolist()) if not metrics_df.empty else []
 
-    if load_result.metrics_df.empty:
+    if metrics_df.empty:
         st.error(
             "No ablation results found. Expected reports under "
             "`output/{dataset}/comparison_report.json`."
         )
         return
 
-    filters = render_sidebar(load_result.datasets, load_result.metrics_df)
-    filtered_df = apply_filters(load_result.metrics_df, filters)
-
-    main_with_min256 = pd.concat([load_result.metrics_df, load_min256_data()], ignore_index=True)
+    filters = render_sidebar(datasets, metrics_df)
+    filtered_df = apply_filters(metrics_df, filters)
 
     tabs = st.tabs([
         "🧭 Overview",
         "📊 Main ablation",
-        "📏 Chunk size (min256)",
-        "🔧 Quick fixes",
         "💰 Doc-dedup & budget",
         "📄 QASPER",
-        "⚓ Anchor fusion",
         "🗂️ Runs & files",
         "📚 Methodology",
     ])
     with tabs[0]:
-        render_overview_tab(main_with_min256)
+        render_overview_tab(metrics_df)
     with tabs[1]:
         render_results_tab(filtered_df, filters.metrics)
     with tabs[2]:
-        render_min256_tab(main_with_min256)
-    with tabs[3]:
-        render_quick_fixes_tab()
-    with tabs[4]:
         render_doc_budget_tab()
-    with tabs[5]:
+    with tabs[3]:
         render_qasper_tab()
-    with tabs[6]:
-        render_anchor_fusion_tab()
-    with tabs[7]:
+    with tabs[4]:
         render_runs_tab()
-    with tabs[8]:
+    with tabs[5]:
         render_methodology_tab()
 
 

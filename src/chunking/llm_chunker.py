@@ -1,5 +1,7 @@
 """
-Semantic Boundary Chunker (Method B) – local embedding-based topic boundaries.
+Semantic Boundary Chunker (report name: semantic; code id: llm_boundary).
+
+Local embedding-based topic boundaries. No language model is called here.
 
 This module previously called a Groq LLM after every sentence to ask whether
 a topic boundary had occurred. That approach burned API tokens linearly with

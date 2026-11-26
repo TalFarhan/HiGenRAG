@@ -8,7 +8,14 @@ import pandas as pd
 import plotly.express as px
 import streamlit as st
 
-from tools.ablation_dashboard.config import COLLECTION_SUFFIXES, DATASET_LABELS, MODE_LABELS, SUFFIX_COLORS
+from tools.ablation_dashboard.config import (
+    ANCHOR_QUERY_METHODS,
+    CORE_METHODS,
+    DATASET_LABELS,
+    MODE_LABELS,
+    QASPER_CORE_METHODS,
+    SUFFIX_COLORS,
+)
 from tools.ablation_dashboard.experiments_data import (
     ANCHOR_RETRIEVALS,
     QASPER_RUNS,
@@ -29,25 +36,17 @@ from tools.ablation_dashboard.experiments_data import (
 PACKAGE_DIR = Path(__file__).resolve().parent
 FINDINGS_FILENAME = "findings.md"
 
-METHOD_ORDER: tuple[str, ...] = (
-    "fixed_token",
-    "fixed_128",
-    "llm_boundary",
-    "llm_boundary_min256",
-    "semantic_gmm_multi",
-    "random_like_gmm",
-    "semantic_gmm_multi_min256",
-    "semantic_gmm_multi_forced",
-    "semantic_gmm_entities",
-    "semantic_gmm_local_multi",
-    "semantic_gmm_local_multi_forced",
-)
-QASPER_ORDER: tuple[str, ...] = (
-    "fixed_128", "fixed_256", "fixed_512",
-    "gmm_global", "random_like_gmm_global", "gmm_global_min256",
-    "gmm_local", "random_like_gmm_local", "gmm_local_min256",
-    "llm_boundary", "llm_boundary_min256",
-)
+METHOD_ORDER: tuple[str, ...] = CORE_METHODS
+QASPER_ORDER: tuple[str, ...] = QASPER_CORE_METHODS
+ANCHOR_ORDER: tuple[str, ...] = ANCHOR_QUERY_METHODS
+# Body, query text, and the merge of the two. Hybrid stays in the table only.
+ANCHOR_CHART_MODES: tuple[str, ...] = ("dense_only", "queries_only", "dense_fusion")
+ANCHOR_MODE_LABELS: dict[str, str] = {
+    "dense_only": "Chunk body",
+    "queries_only": "Anchor query",
+    "dense_fusion": "Body + query",
+    "hybrid": "Hybrid",
+}
 DATASET_ORDER: tuple[str, ...] = ("scifact", "fiqa", "topiocqa", "hotpotqa", "qasper")
 PERCENT_METRICS = frozenset({"hit_at_3", "precision_at_3"})
 SIG_MARK = " *"
@@ -106,11 +105,18 @@ def _method_color_map(df: pd.DataFrame) -> dict[str, str]:
 # Overview
 # ---------------------------------------------------------------------------
 
+def _keep(df: pd.DataFrame, column: str, allowed: tuple[str, ...]) -> pd.DataFrame:
+    if df.empty or column not in df.columns:
+        return df
+    return df[df[column].isin(allowed)].copy()
+
+
 def render_overview_tab(main_df: pd.DataFrame) -> None:
+    main_df = _keep(main_df, "approach", CORE_METHODS)
     st.markdown((PACKAGE_DIR / FINDINGS_FILENAME).read_text(encoding="utf-8"))
     st.divider()
 
-    st.subheader("Main ablation matrix (incl. min256 runs)")
+    st.subheader("The four chunkers on all five datasets")
     col_mode, col_metric = st.columns(2)
     modes = [m for m in MODE_LABELS if m in set(main_df["mode"])]
     mode = col_mode.selectbox("Search mode", modes, format_func=MODE_LABELS.get, key="ov_mode")
@@ -125,8 +131,6 @@ def render_overview_tab(main_df: pd.DataFrame) -> None:
         _method_labels_in_order(subset["approach"]), [DATASET_LABELS.get(d, d) for d in datasets], sig_col=None,
     )
     st.dataframe(pivot, width="stretch")
-    st.caption("`forced` and `entities` share the chunks of `semantic_gmm_multi` (and local_forced those of "
-               "`local_multi`), so their dense_only cells are identical by construction.")
 
     st.subheader("Which cells exist (modes evaluated out of 4)")
     coverage = (main_df.dropna(subset=["mrr"]).groupby(["approach", "dataset"])["mode"].nunique()
@@ -140,7 +144,7 @@ def render_overview_tab(main_df: pd.DataFrame) -> None:
     )
     st.dataframe(cov_pivot.map(lambda v: "–" if pd.isna(v) else f"{int(v)}/4"), width="stretch")
 
-    stats = _cached("chunk_stats")
+    stats = _keep(_cached("chunk_stats"), "method", CORE_METHODS)
     if not stats.empty:
         st.subheader("Chunk statistics")
         stat = st.radio("Statistic", ["avg_tokens", "chunks", "median_tokens"], horizontal=True, key="ov_stat")
@@ -278,7 +282,7 @@ def _render_size_controls(retriever: str) -> None:
 
 
 def render_doc_budget_tab() -> None:
-    df = _cached("doc_budget")
+    df = _keep(_cached("doc_budget"), "method", CORE_METHODS)
     if df.empty:
         st.info("No doc-budget results found under `output_experiments/*_doc_budget/`.")
         return
@@ -319,8 +323,6 @@ def render_doc_budget_tab() -> None:
         width="stretch",
     )
 
-    _render_size_controls(retriever)
-
     st.subheader("Production view and doc-dedup")
     view_metrics = ["chunk_hit@3", "chunk_rr@3", "doc_hit@1", "doc_hit@3", "doc_hit@10", "doc_rr@10",
                     "doc_recall@3", "doc_recall@10"]
@@ -349,15 +351,15 @@ def render_qasper_tab() -> None:
     st.markdown(
         "Long scientific papers, retrieval **within the question's own paper**. A chunk counts only if it covers "
         "the labelled evidence: `para_hit` = a gold paragraph >= 50% covered, `para_recall` = share of gold "
-        "evidence text covered, `sent_hit` = a highlighted sentence >= 90% covered. `random_like_*` controls keep "
-        "the exact chunk sizes of the GMM method but place boundaries at random."
+        "evidence text covered, `sent_hit` = a highlighted sentence >= 90% covered. "
+        "Shown here are the four chunkers that were also run on the other four datasets."
     )
     c1, c2, c3 = st.columns(3)
     runs = [r for r in QASPER_RUNS if r in set(means["run"])]
     run = c1.selectbox("Run", runs, format_func=QASPER_RUNS.get, key="qa_run")
     retriever = c2.selectbox("Retriever", ["dense", "bm25", "hybrid"], key="qa_ret")
     family = c3.selectbox("Metric", ["para_hit", "para_recall", "sent_hit"], key="qa_family")
-    subset = means[(means["run"] == run) & (means["retriever"] == retriever)]
+    subset = _keep(means[(means["run"] == run) & (means["retriever"] == retriever)], "method", QASPER_CORE_METHODS)
     all_methods = _ordered(subset["method"], QASPER_ORDER)
     methods = st.multiselect("Methods", all_methods, default=all_methods, format_func=method_label, key="qa_methods")
     subset = subset[subset["method"].isin(methods)]
@@ -400,26 +402,9 @@ def render_qasper_tab() -> None:
     )
     st.dataframe(topk_pivot.fillna("–"), width="stretch")
 
-    controls = _cached("qasper_controls")
-    if not controls.empty:
-        st.subheader("Semantic boundaries vs size-matched controls")
-        rows = controls[(controls["run"] == run) & (controls["retriever"] == retriever)].copy()
-        if rows.empty:
-            st.info("No control comparison for this run / retriever.")
-        else:
-            for col in ("control", "semantic", "diff"):
-                rows[col] = rows[col].map(lambda v: f"{v * 100:+.1f}%" if col == "diff" else f"{v * 100:.1f}%")
-            shown = rows[["comparison", "metric", "control", "semantic", "diff", "ci_95", "p_value", "significant"]]
-            st.dataframe(
-                shown.style.apply(
-                    lambda r: ["background-color: #C6EFCE" if r["significant"] else "" for _ in r], axis=1,
-                ).format({"p_value": "{:.3f}"}),
-                hide_index=True, width="stretch",
-            )
-
     if not stats.empty:
         st.subheader("Chunk statistics")
-        run_stats = stats[stats["run"] == run].copy()
+        run_stats = _keep(stats[stats["run"] == run], "method", QASPER_CORE_METHODS)
         run_stats["order"] = run_stats["method"].map({m: i for i, m in enumerate(QASPER_ORDER)})
         st.dataframe(
             run_stats.sort_values("order")[["method_label", "chunks", "per_paper", "avg_tokens", "median_tokens",
@@ -435,34 +420,70 @@ def _render_qasper_anchors() -> None:
     means, coverage = _cached("qasper_anchors")
     if means.empty:
         return
-    st.subheader("Anchor-query retrieval modes (main-pipeline enrichment)")
+    st.subheader("Can a query represent the chunk?")
     st.markdown(
-        "The 7 main-pipeline methods enriched exactly as on the other datasets (corpus-wide topic GMM, Groq "
-        "anchor queries, global association) and searched with the production engine modes, within each "
-        "paper. `*` = significant vs the same method's `dense_only` (paired randomization, p < 0.05)."
+        "שאילתת העוגן נכתבת לנושא, לא לכל קטע בנפרד. "
+        "**Selective** נותן את השאילתה רק לקטעים הקרובים אליה, ורוב הקטעים נשארים בלי עוגן. "
+        "**Every chunk** נותן לכל קטע את שאילתת נושא הרוב שלו, בלי לשנות את החיתוך. "
+        "גוף הקטע, השאילתה, והאיחוי של שניהם נמדדים על אותו תקציב טוקנים. "
+        "אם השאילתה נשארת מתחת לגוף גם בכיסוי מלא, אי אפשר לייצג את הקטע באמצעותה."
     )
     c1, c2 = st.columns(2)
     runs = list(dict.fromkeys(means["run"]))
     labels = dict(zip(means["run"], means["run_label"]))
     run = c1.selectbox("Anchors run", runs, format_func=labels.get, key="qa_anchor_run")
-    subset = means[means["run"] == run]
+    subset = _keep(means[means["run"] == run], "method", ANCHOR_ORDER)
     metrics = _ordered(subset["metric"], [f"{f}@{k}" for f in ("para_hit", "para_recall", "sent_hit")
-                                          for k in ("1", "3", "5", "B256", "B512", "B1024")])
-    metric = c2.selectbox("Metric", metrics, index=metrics.index("para_hit@3") if "para_hit@3" in metrics else 0,
-                          key="qa_anchor_metric")
+                                          for k in ("1", "3", "5", "B128", "B256", "B512", "B1024")])
+    default_metric = "para_hit@B512" if "para_hit@B512" in metrics else 0
+    metric = c2.selectbox(
+        "Metric",
+        metrics,
+        index=metrics.index(default_metric) if isinstance(default_metric, str) else 0,
+        key="qa_anchor_metric",
+    )
+    label_order = [method_label(m) for m in ANCHOR_ORDER if m in set(subset["method"])]
+    chart = subset[subset["metric"] == metric]
+    chart = chart[chart["mode"].isin(ANCHOR_CHART_MODES)].copy()
+    if not chart.empty:
+        chart["plot_value"] = chart["value"] * 100
+        chart["ranked_as"] = chart["mode"].map(ANCHOR_MODE_LABELS)
+        fig = px.bar(
+            chart,
+            x="method_label",
+            y="plot_value",
+            color="ranked_as",
+            barmode="group",
+            text="plot_value",
+            category_orders={
+                "method_label": label_order,
+                "ranked_as": [ANCHOR_MODE_LABELS[m] for m in ANCHOR_CHART_MODES],
+            },
+            labels={"method_label": "Method", "plot_value": f"{metric} (%)", "ranked_as": "Ranked by"},
+        )
+        fig.update_traces(texttemplate="%{text:.1f}", textposition="outside")
+        fig.update_layout(height=520, margin=dict(t=40), yaxis_range=[0, max(chart["plot_value"].max() * 1.25, 1)])
+        st.plotly_chart(fig, width="stretch", key="qasper_anchor_chart")
+        st.caption(
+            "GMM global selective anchors 8.9% of chunks. "
+            "GMM global, every chunk anchors 100%, and on para_hit@B512 the query channel rises from 9.7% to 20.9% "
+            "while the body stays at 37.5%."
+        )
+
     cells = subset[subset["metric"] == metric].copy()
     cells["cell"] = cells["value"].map(lambda v: _fmt(v, True))
     cells.loc[cells["sig_vs_dense_only"], "cell"] += SIG_MARK
     pivot = cells.pivot_table(index="method_label", columns="mode", values="cell", aggfunc="first")
     pivot = pivot.reindex(
-        index=[r for r in _method_labels_in_order(cells["method"]) if r in pivot.index],
-        columns=[m for m in MODE_LABELS if m in pivot.columns],
-    ).rename(columns=MODE_LABELS)
+        index=[r for r in label_order if r in pivot.index],
+        columns=[m for m in ("dense_only", "queries_only", "dense_fusion", "hybrid") if m in pivot.columns],
+    ).rename(columns=ANCHOR_MODE_LABELS)
     st.dataframe(pivot.fillna("–"), width="stretch")
+    st.caption("`*` = significant vs the same method's chunk body (paired randomization, p < 0.05).")
 
     if not coverage.empty:
-        cov = coverage[coverage["run"] == run].copy()
-        cov["order"] = cov["method"].map({m: i for i, m in enumerate(METHOD_ORDER)})
+        cov = _keep(coverage[coverage["run"] == run], "method", ANCHOR_ORDER)
+        cov["order"] = cov["method"].map({m: i for i, m in enumerate(ANCHOR_ORDER)})
         st.caption("Anchor coverage: share of chunks that received at least one anchor query.")
         st.dataframe(
             cov.sort_values("order")[["method_label", "chunks", "anchored_chunk_share", "mean_paper_coverage",

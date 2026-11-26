@@ -47,12 +47,13 @@ The standard **fixed-size token window** (default 512 tokens with overlap). Ther
 no semantic decision at a boundary: this is the structural baseline every other
 method is compared against.
 
-### `llm_boundary` — LLM semantic boundaries
+### `llm_boundary` — semantic boundaries
 
-**Semantic boundaries explicitly identified by an LLM** (local semantic-change
-detection with a hard max-token cap). Unlike `fixed_token`, a new chunk starts when
-the model/encoder judges that the incoming sentence is no longer about the same
-unit of meaning.
+The report name of this method is **semantic**. The code id `llm_boundary` is
+historical: the measured chunker does not call a language model. A new chunk
+starts when the cosine similarity between the incoming sentence and the mean of
+up to four previous sentences drops below 0.55, with a hard 512-token cap.
+The language model is used only later, to write anchor queries.
 
 ### `semantic_gmm_multi` — global GMM
 
@@ -67,19 +68,3 @@ for the global GMM pipeline: both run in parallel so we can measure whether
 document-local topic structure helps or hurts retrieval relative to a corpus-level
 model. Local GMM changes **chunk boundaries only**; anchor generation and topic
 association remain global.
-
-### `entities` / `forced` — metadata enrichment constraints
-
-These are **not** extra chunkers. They reuse a GMM chunking run and change how
-chunks are **enriched**:
-
-- **`forced`** (`semantic_gmm_multi_forced`, `semantic_gmm_local_multi_forced`) —
-  forces 100% topic-anchor coverage (`force_topic_anchors=True`) so every chunk is
-  guaranteed an anchor for its GMM topic. Forced variants reuse the raw chunks of
-  the matching non-forced run (no second GMM fit).
-- **`entities`** (`semantic_gmm_entities`) — metadata enrichment constrained to
-  **entity-style** anchors rather than free-form query styles, on top of the global
-  GMM chunks.
-
-Together they isolate the effect of **enrichment policy** from the effect of
-**chunk boundaries**.

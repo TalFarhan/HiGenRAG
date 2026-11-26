@@ -113,7 +113,7 @@ def test_methodology_documents_four_datasets_and_local_gmm() -> None:
   assert "multiple distinct documents" in text
   assert "additional ablation variant" in text
   assert "not** a replacement" in text or "not a replacement" in text.lower()
-  assert "Semantic boundaries explicitly identified by an LLM" in text
+  assert "report name of this method is **semantic**" in text
 
 
 @pytest.mark.skipif(not REAL_OUTPUT.is_dir(), reason="output/ not present")

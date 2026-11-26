@@ -181,7 +181,7 @@ def test_build_metrics_dataframe_shape_and_labels() -> None:
   }
   assert df["approach_label"].iloc[0] == "Fixed Token"
   assert df["mode_label"].iloc[0] == "Dense Only"
-  assert "LLM Boundary" in set(df["approach_label"])
+  assert "Semantic" in set(df["approach_label"])
 
 
 # --- load_markdown_report ---

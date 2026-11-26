@@ -46,10 +46,14 @@ from src.evaluation.evaluation_framework import (
     _search_dense_fusion,
     _search_enriched,
 )
+from src.enrichment import generative_threading
 from src.indexing.indexer import _anchor_query_text, extract_anchor_queries_from_chunk
 from src.pipeline import run_comparison as rc
 
 logger = logging.getLogger("experiment_qasper_anchors")
+
+# Hours-long unattended run: ride out network drops of several minutes (2+4+...+256 s).
+generative_threading.ANCHOR_LLM_MAX_RETRIES = 9
 
 # Main-pipeline method -> QASPER chunker that produces the same cut.
 METHOD_SOURCE = {
@@ -117,6 +121,8 @@ def enrich(methods: list[str], chunks_by_source: dict[str, list[dict]], model: A
             logger.info("%s: enriched chunks exist at %s, skipping", method, path)
             continue
         raw = [dict(c) for c in chunks_by_source[METHOD_SOURCE[method]]]
+        for i, c in enumerate(raw):
+            c.setdefault("chunk_id", f"{method}_{i}")
         t0 = time.time()
         rc.run_enrichment_stage({method: raw}, embedding_model=model)
         logger.info("%s: enriched %d chunks in %.0fs", method, len(raw), time.time() - t0)
