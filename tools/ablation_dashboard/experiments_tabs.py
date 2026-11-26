@@ -422,11 +422,11 @@ def _render_qasper_anchors() -> None:
         return
     st.subheader("Can a query represent the chunk?")
     st.markdown(
-        "שאילתת העוגן נכתבת לנושא, לא לכל קטע בנפרד. "
-        "**Selective** נותן את השאילתה רק לקטעים הקרובים אליה, ורוב הקטעים נשארים בלי עוגן. "
-        "**Every chunk** נותן לכל קטע את שאילתת נושא הרוב שלו, בלי לשנות את החיתוך. "
-        "גוף הקטע, השאילתה, והאיחוי של שניהם נמדדים על אותו תקציב טוקנים. "
-        "אם השאילתה נשארת מתחת לגוף גם בכיסוי מלא, אי אפשר לייצג את הקטע באמצעותה."
+        "The anchor query is written for a topic, not for each chunk on its own. "
+        "**Selective** gives the query only to chunks close to it, so most chunks stay without an anchor. "
+        "**Every chunk** gives each chunk the query of its majority topic, without moving the cut. "
+        "The chunk body, the query, and the fusion of the two are scored on the same token budget. "
+        "If the query stays below the body even at full coverage, the query cannot stand in for the chunk."
     )
     c1, c2 = st.columns(2)
     runs = list(dict.fromkeys(means["run"]))

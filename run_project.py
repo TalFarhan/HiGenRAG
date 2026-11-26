@@ -1,29 +1,31 @@
-"""נקודת הכניסה להרצת הפרויקט.
+"""Entry point for running the project.
 
-הצינור חותך מסמכים, כותב שאילתות עוגן, מאנדקס ב-Qdrant מקומי, ומעריך ארבעה מצבי חיפוש.
-חיתוך הטקסט עצמו אינו קורא למודל שפה. השיטה שהדוח קורא לה semantic שמורה בקוד
-במזהה ההיסטורי ``llm_boundary``: קוסינוס בין אמבדינג המשפט לווקטור ההקשר, סף 0.55.
-מודל שפה (Qwen דרך Groq) נקרא רק אחר כך, כדי לכתוב שאילתת עוגן לנושא.
+The pipeline chunks documents, writes anchor queries, indexes them in a local
+Qdrant store, and evaluates four search modes. Chunking itself does not call a
+language model. The method called semantic in the report is stored under the
+historical code id ``llm_boundary``: cosine similarity between the sentence
+embedding and a context vector, with a threshold of 0.55. A language model
+(Qwen through Groq) is called only afterwards, to write one anchor query per topic.
 
-דוגמאות
+Examples
 --------
-ריצת בדיקה קצרה על SciFact::
+A short SciFact check::
 
     python run_project.py --dataset scifact --limit 15 --sample-size 20 --methods fixed_token llm_boundary
 
-ריצה מלאה על מאגר אחד (מוריד את המאגר בעצמו)::
+A full run on one dataset (the dataset is downloaded automatically)::
 
     python run_project.py --dataset scifact
 
-פורטל הדוחות, אחרי שנוצרו ``output/<dataset>/comparison_report.json``::
+The report portal, after ``output/<dataset>/comparison_report.json`` exists::
 
     python run_project.py --dashboard
 
-QASPER, אחרי הורדת קובץ ה-dev (ראו README)::
+QASPER, after the dev file has been downloaded (see the README)::
 
     python run_project.py --qasper --data data/qasper-dev-v0.3.json --n-papers 5 --out-dir output_experiments/qasper_quick
 
-בלי ארגומנטים מודפסת עזרה זו, ולא מתחילה ריצה.
+With no arguments this help text is printed and no run starts.
 """
 
 from __future__ import annotations
@@ -35,31 +37,31 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 
 HELP = """\
-הרצת פרויקט הגמר: חיתוך סמנטי, עוגנים, ואחזור בתקציב טוקנים.
+Final project: semantic chunking, anchor queries, and retrieval under a token budget.
 
-השיטה semantic בקוד נקראת llm_boundary (שם היסטורי). אין מודל שפה בחיתוך.
+The semantic method is named llm_boundary in the code (a historical id). Chunking does not call a language model.
 
-התקנה
+Setup
   python -m venv .venv
   .venv\\Scripts\\activate
   pip install -r requirements.txt
   copy .env.example .env
-  ואז להדביק GROQ_API_KEY מ-https://console.groq.com/keys
+  Then paste GROQ_API_KEY from https://console.groq.com/keys
 
-ריצת בדיקה
+Short check
   python run_project.py --dataset scifact --limit 15 --sample-size 20 --methods fixed_token llm_boundary
 
-ריצה מלאה (אחד מ: scifact, fiqa, hotpotqa, topiocqa)
+Full run (one of: scifact, fiqa, hotpotqa, topiocqa)
   python run_project.py --dataset scifact
 
-פורטל הדוחות
+Report portal
   python run_project.py --dashboard
 
 QASPER
   python run_project.py --qasper --data data/qasper-dev-v0.3.json --n-papers 5
 
-קישורי המאגרים והסבר השיטות נמצאים ב-README.md.
-כל דגל אחר מועבר אל src.pipeline.run_comparison (למשל --skip-indexing).
+Dataset links and the method descriptions are in README.md.
+Any other flag is forwarded to src.pipeline.run_comparison (for example --skip-indexing).
 """
 
 
